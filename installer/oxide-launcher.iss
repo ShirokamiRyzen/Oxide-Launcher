@@ -16,7 +16,7 @@ LicenseFile=..\LICENSE
 OutputDir=..\dist
 OutputBaseFilename=Oxide-Installer-x64
 SetupIconFile=..\assets\icons\oxide.ico
-UninstallDisplayIcon={app}\oxide-launcher.exe
+UninstallDisplayIcon={app}\oxide.ico
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
@@ -33,11 +33,12 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "..\target\release\oxide-launcher.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\assets\icons\oxide.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\Oxide Launcher"; Filename: "{app}\oxide-launcher.exe"
+Name: "{group}\Oxide Launcher"; Filename: "{app}\oxide-launcher.exe"; IconFilename: "{app}\oxide.ico"
 Name: "{group}\Uninstall Oxide Launcher"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\Oxide Launcher"; Filename: "{app}\oxide-launcher.exe"; Tasks: desktopicon
+Name: "{autodesktop}\Oxide Launcher"; Filename: "{app}\oxide-launcher.exe"; IconFilename: "{app}\oxide.ico"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\oxide-launcher.exe"; Description: "{cm:LaunchProgram,Oxide Launcher}"; Flags: nowait postinstall skipifsilent
