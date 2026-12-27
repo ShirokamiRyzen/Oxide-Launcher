@@ -89,7 +89,7 @@ jobs:
           trusted-signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
           certificate-profile-name: ${{ secrets.AZURE_CERT_PROFILE }}
           files-folder: dist
-          files-folder-filter: "Oxide-Launcher-Setup-*.exe"
+          files-folder-filter: "Oxide-Installer-x64.exe"
           file-digest: SHA256
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
           timestamp-digest: SHA256
@@ -111,6 +111,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/Oxide-Launcher-Setup-*.exe
+            dist/Oxide-Installer-x64.exe
             dist/Oxide-Launcher-*-windows-x64-portable.zip
           generate_release_notes: true
