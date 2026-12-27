@@ -20,7 +20,7 @@ pub fn draw_sidebar(app: &mut OxideApp, ctx: &egui::Context) {
                 draw_oxide_logo(ui, 20.0);
                 ui.add_space(2.0);
                 ui.label(RichText::new("Oxide").size(16.0).strong().color(FG));
-                badge(ui, "0.1");
+                badge(ui, env!("CARGO_PKG_VERSION"));
             });
             ui.add_space(16.0);
 

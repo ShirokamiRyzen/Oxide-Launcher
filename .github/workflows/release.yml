@@ -5,11 +5,6 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
-    inputs:
-      version:
-        description: "Release version (e.g. 0.1.0)"
-        required: false
-        default: "0.1.0"
 
 permissions:
   contents: write
@@ -32,10 +27,13 @@ jobs:
         run: |
           if ("${{ github.ref_type }}" -eq "tag") {
             $v = "${{ github.ref_name }}".TrimStart("v")
-          } elseif ("${{ inputs.version }}" -ne "") {
-            $v = "${{ inputs.version }}"
           } else {
-            $v = "0.1.0"
+            $cargo = Get-Content Cargo.toml -Raw
+            if ($cargo -match '(?m)^version\s*=\s*"([^"]+)"') {
+              $v = $Matches[1]
+            } else {
+              $v = "0.1.0"
+            }
           }
           echo "version=$v" >> $env:GITHUB_OUTPUT
 
@@ -111,9 +109,9 @@ jobs:
           path: dist/*
 
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ steps.ver.outputs.version }}
           files: |
             dist/Oxide-Installer-x64.exe
             dist/Oxide-Launcher-*-windows-x64-portable.zip

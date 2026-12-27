@@ -422,7 +422,7 @@ impl OxideApp {
         self.client
             .get_or_init(|| {
                 Client::builder()
-                    .user_agent("Oxide-Launcher/0.1.0")
+                    .user_agent(concat!("Oxide-Launcher/", env!("CARGO_PKG_VERSION")))
                     .pool_max_idle_per_host(4)
                     .build()
                     .expect("Failed to build HTTP client")

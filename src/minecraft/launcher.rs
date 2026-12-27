@@ -144,7 +144,7 @@ pub async fn prepare_and_launch(
     vars.insert("version_type", "Oxide".into());
     vars.insert("natives_directory", natives_dir.to_string_lossy().to_string());
     vars.insert("launcher_name", "Oxide-Launcher".into());
-    vars.insert("launcher_version", "0.1.0".into());
+    vars.insert("launcher_version", env!("CARGO_PKG_VERSION").into());
     vars.insert("classpath", classpath);
     vars.insert(
         "library_directory",
