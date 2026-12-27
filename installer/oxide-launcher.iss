@@ -1,0 +1,117 @@
+#ifndef MyAppVersion
+  #define MyAppVersion "0.1.0"
+#endif
+
+[Setup]
+AppId={{8E7B4F2C-1A93-4D6E-9B12-4F5A6E8C1234}
+AppName=Oxide Launcher
+AppVersion={#MyAppVersion}
+AppPublisher=ShirokamiRyzen
+AppPublisherURL=https://github.com/ShirokamiRyzen/Oxide-Launcher
+AppSupportURL=https://github.com/ShirokamiRyzen/Oxide-Launcher/issues
+DefaultDirName={autopf}\Oxide Launcher
+DefaultGroupName=Oxide Launcher
+AllowNoIcons=yes
+LicenseFile=..\LICENSE
+OutputDir=..\dist
+OutputBaseFilename=Oxide-Launcher-Setup-{#MyAppVersion}-x64
+SetupIconFile=..\assets\icons\oxide.ico
+UninstallDisplayIcon={app}\oxide-launcher.exe
+Compression=lzma2/max
+SolidCompression=yes
+WizardStyle=modern
+PrivilegesRequired=lowest
+PrivilegesRequiredOverridesAllowed=dialog
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+
+[Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+
+[Files]
+Source: "..\target\release\oxide-launcher.exe"; DestDir: "{app}"; Flags: ignoreversion
+
+[Icons]
+Name: "{group}\Oxide Launcher"; Filename: "{app}\oxide-launcher.exe"
+Name: "{group}\Uninstall Oxide Launcher"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\Oxide Launcher"; Filename: "{app}\oxide-launcher.exe"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\oxide-launcher.exe"; Description: "{cm:LaunchProgram,Oxide Launcher}"; Flags: nowait postinstall skipifsilent
+
+[UninstallDelete]
+Type: files; Name: "{app}\oxide-paths.json"
+Type: dirifempty; Name: "{app}"
+
+[Code]
+var
+  DataDirPage: TInputDirWizardPage;
+
+procedure InitializeWizard;
+begin
+  DataDirPage := CreateInputDirPage(
+    wpSelectDir,
+    'Select Game Data Location',
+    'Where should Oxide Launcher store Minecraft instances, assets, mods, and Java runtimes?',
+    'Select the folder where Oxide Launcher will store its data, then click Next.',
+    False,
+    'Oxide-Data'
+  );
+  DataDirPage.Add('');
+  DataDirPage.Values[0] := ExpandConstant('{localappdata}\Oxide-Data');
+end;
+
+function JsonEscape(const S: string): string;
+var
+  I: Integer;
+  C: Char;
+begin
+  Result := '';
+  for I := 1 to Length(S) do
+  begin
+    C := S[I];
+    if C = '\' then
+      Result := Result + '\\'
+    else if C = '"' then
+      Result := Result + '\"'
+    else
+      Result := Result + C;
+  end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  DataDir: string;
+  JsonPath: string;
+  JsonContent: string;
+begin
+  if CurStep = ssPostInstall then
+  begin
+    DataDir := RemoveBackslashUnlessRoot(Trim(DataDirPage.Values[0]));
+    if DataDir <> '' then
+    begin
+      ForceDirectories(DataDir);
+      JsonPath := ExpandConstant('{app}\oxide-paths.json');
+      JsonContent := '{' + #13#10 +
+        '  "data_dir": "' + JsonEscape(DataDir) + '"' + #13#10 +
+        '}' + #13#10;
+      SaveStringToFile(JsonPath, JsonContent, False);
+    end;
+  end;
+end;
+
+function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo,
+  MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: string): string;
+begin
+  Result := '';
+  if MemoDirInfo <> '' then
+    Result := Result + MemoDirInfo + NewLine + NewLine;
+  Result := Result + 'Game Data Location:' + NewLine + Space + DataDirPage.Values[0] + NewLine + NewLine;
+  if MemoGroupInfo <> '' then
+    Result := Result + MemoGroupInfo + NewLine + NewLine;
+  if MemoTasksInfo <> '' then
+    Result := Result + MemoTasksInfo;
+end;
