@@ -155,28 +155,62 @@ pub async fn fetch_media_frames(client: &Client, url: &str) -> Result<Vec<MediaF
     }
 
     let frames = tokio::task::spawn_blocking(move || -> Result<Vec<MediaFrame>> {
+        const MAX_GIF_FRAMES: usize = 24;
         let is_gif = bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a");
         if is_gif {
             let decoder = image::codecs::gif::GifDecoder::new(Cursor::new(bytes.as_ref()))?;
-            let mut out = Vec::new();
-            for frame_res in decoder.into_frames().take(48) {
+            let mut out: Vec<MediaFrame> = Vec::with_capacity(MAX_GIF_FRAMES);
+            let mut stride: usize = 1;
+            let mut pending_delay: u32 = 0;
+
+            for (idx, frame_res) in decoder.into_frames().enumerate() {
                 let frame = frame_res?;
                 let (num, den) = frame.delay().numer_denom_ms();
                 let raw_ms = if den == 0 { 100 } else { num / den };
-                let delay_ms = if raw_ms == 0 { 100 } else { raw_ms.clamp(30, 2000) };
+                let frame_delay = if raw_ms == 0 { 100 } else { raw_ms.clamp(40, 3000) };
+
+                if idx % stride != 0 {
+                    pending_delay = pending_delay.saturating_add(frame_delay).min(3000);
+                    continue;
+                }
+
+                if out.len() >= MAX_GIF_FRAMES {
+                    // Decimate existing frames by half and fold skipped delays so 100% of GIF duration is preserved in O(24) RAM
+                    let mut decimated = Vec::with_capacity(MAX_GIF_FRAMES);
+                    let mut i = 0;
+                    while i < out.len() {
+                        let mut kept = out[i].clone();
+                        if i + 1 < out.len() {
+                            kept.delay_ms = kept
+                                .delay_ms
+                                .saturating_add(out[i + 1].delay_ms)
+                                .min(3000);
+                        }
+                        decimated.push(kept);
+                        i += 2;
+                    }
+                    out = decimated;
+                    stride = stride.saturating_mul(2);
+                    if idx % stride != 0 {
+                        pending_delay = pending_delay.saturating_add(frame_delay).min(3000);
+                        continue;
+                    }
+                }
 
                 let mut rgba_img = frame.into_buffer();
-                if rgba_img.width() > 560 || rgba_img.height() > 380 {
+                if rgba_img.width() > 440 || rgba_img.height() > 250 {
                     rgba_img = image::DynamicImage::ImageRgba8(rgba_img)
-                        .resize(560, 380, FilterType::Triangle)
+                        .resize(440, 250, FilterType::Triangle)
                         .to_rgba8();
                 }
                 let (width, height) = rgba_img.dimensions();
+                let total_delay = frame_delay.saturating_add(pending_delay).clamp(40, 3000);
+                pending_delay = 0;
                 out.push(MediaFrame {
                     rgba: rgba_img.into_raw(),
                     width,
                     height,
-                    delay_ms,
+                    delay_ms: total_delay,
                 });
             }
             if out.is_empty() {
@@ -186,8 +220,8 @@ pub async fn fetch_media_frames(client: &Client, url: &str) -> Result<Vec<MediaF
         }
 
         let img = image::load_from_memory(&bytes)?;
-        let resized = if img.width() > 720 || img.height() > 440 {
-            img.resize(720, 440, FilterType::Triangle)
+        let resized = if img.width() > 600 || img.height() > 360 {
+            img.resize(600, 360, FilterType::Triangle)
         } else {
             img
         };

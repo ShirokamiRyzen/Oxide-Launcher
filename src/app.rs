@@ -158,7 +158,7 @@ pub enum ModDetailTab {
 #[derive(Debug, Clone)]
 pub enum InstalledModStatus {
     NotInstalled,
-    UpToDate(InstalledMod),
+    UpToDate,
     UpdateAvailable {
         installed: InstalledMod,
         latest: ModrinthVersion,
@@ -671,7 +671,7 @@ impl OxideApp {
         if let Some(latest) = installed.update_available.clone() {
             InstalledModStatus::UpdateAvailable { installed, latest }
         } else {
-            InstalledModStatus::UpToDate(installed)
+            InstalledModStatus::UpToDate
         }
     }
 
@@ -701,7 +701,7 @@ impl OxideApp {
                     latest: latest.clone(),
                 };
             }
-            return InstalledModStatus::UpToDate(installed);
+            return InstalledModStatus::UpToDate;
         }
 
         // Fallback: direct SHA-1 match against fetched project versions
@@ -723,7 +723,7 @@ impl OxideApp {
                         latest: latest.clone(),
                     };
                 }
-                return InstalledModStatus::UpToDate(installed);
+                return InstalledModStatus::UpToDate;
             }
         }
 
@@ -968,6 +968,7 @@ impl OxideApp {
     }
 
     pub fn open_mod_detail(&mut self, instance: &Instance, project_id: String) {
+        self.clear_mod_media();
         let kind = self.browse_content_type;
         self.mod_detail_loading = true;
         self.selected_mod_detail = None;
@@ -1060,8 +1061,8 @@ impl OxideApp {
         if self.mod_media.contains_key(&url) || self.mod_media_inflight.contains(&url) {
             return;
         }
-        if self.mod_media.len() >= 40 {
-            self.mod_media.clear();
+        if self.mod_media.len() >= 16 {
+            self.clear_mod_media();
         }
         self.mod_media_inflight.insert(url.clone());
         let client = self.http_client();
@@ -1072,6 +1073,21 @@ impl OxideApp {
                 .map_err(|e| e.to_string());
             let _ = tx.send(AppEvent::ModMediaLoaded { url, result: res });
         });
+    }
+
+    pub fn clear_mod_media(&mut self) {
+        if self.mod_media.is_empty() && self.mod_media_inflight.is_empty() {
+            return;
+        }
+        let urls: Vec<String> = self.mod_media.keys().cloned().collect();
+        self.egui_ctx.data_mut(|d| {
+            for url in urls {
+                d.remove::<(egui::TextureHandle, usize)>(egui::Id::new(("mod_media_tex", url)));
+            }
+        });
+        self.mod_media.clear();
+        self.mod_media_inflight.clear();
+        trim_working_set();
     }
 
     pub fn install_modrinth_mod(&mut self, instance: &Instance, kind: ContentType, project_id: String) {
@@ -2023,6 +2039,9 @@ impl eframe::App for OxideApp {
         if self.active_tab != self.last_tab
             || self.selected_instance_id != self.last_selected_instance
         {
+            if self.active_tab != NavTab::Instances || self.selected_instance_id != self.last_selected_instance {
+                self.clear_mod_media();
+            }
             self.last_tab = self.active_tab;
             self.last_selected_instance = self.selected_instance_id.clone();
             self.page_anim_start = Some(now);

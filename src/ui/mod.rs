@@ -27,7 +27,6 @@ pub const PRIMARY_FG: Color32 = Color32::from_rgb(20, 17, 15); // #14110F
 pub const OXIDE_ACCENT: Color32 = Color32::from_rgb(78, 200, 184); // #4EC8B8 (Verdigris Patina)
 pub const DESTRUCTIVE: Color32 = Color32::from_rgb(248, 113, 113); // #F87171
 pub const DESTRUCTIVE_BG: Color32 = Color32::from_rgb(59, 34, 38); // #3B2226
-pub const DESTRUCTIVE_BORDER: Color32 = Color32::from_rgb(127, 52, 60); // #7F343C
 pub const SUCCESS: Color32 = Color32::from_rgb(52, 211, 153); // #34D399
 pub const WIN_ACCENT: Color32 = OXIDE_ACCENT;
 

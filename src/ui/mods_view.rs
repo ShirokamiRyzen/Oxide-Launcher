@@ -158,6 +158,7 @@ pub fn draw_browse_tab(app: &mut OxideApp, ui: &mut egui::Ui, instance: &Instanc
         ui.horizontal(|ui| {
             if icon_button(ui, UiIcon::ArrowLeft, "Back").clicked() {
                 app.mod_detail_loading = false;
+                app.clear_mod_media();
                 if let Some(prev) = app.mod_detail_history.pop() {
                     app.selected_mod_detail = Some(prev);
                 } else {
@@ -337,7 +338,7 @@ pub fn draw_browse_tab(app: &mut OxideApp, ui: &mut egui::Ui, instance: &Instanc
                                             install_pid = Some(hit.project_id.clone());
                                         }
                                     }
-                                    InstalledModStatus::UpToDate(_) => {
+                                    InstalledModStatus::UpToDate => {
                                         installed_icon_badge(ui, "Installed (Up to date)");
                                     }
                                     InstalledModStatus::UpdateAvailable { installed, latest } => {
@@ -438,7 +439,7 @@ fn draw_mod_detail_view(
                         }
                     }
                 }
-                InstalledModStatus::UpToDate(_) => {
+                InstalledModStatus::UpToDate => {
                     installed_pill(ui, "Installed");
                 }
                 InstalledModStatus::UpdateAvailable { installed, latest } => {
@@ -468,6 +469,7 @@ fn draw_mod_detail_view(
     });
 
     if go_back {
+        app.clear_mod_media();
         if let Some(prev) = app.mod_detail_history.pop() {
             app.selected_mod_detail = Some(prev);
         } else {
@@ -785,9 +787,14 @@ fn extract_video_link(line: &str) -> Option<(&str, &str)> {
     None
 }
 
-fn draw_mod_media(app: &mut OxideApp, ui: &mut egui::Ui, url: &str, alt: &str) {
+fn draw_mod_media(
+    app: &mut OxideApp,
+    ui: &mut egui::Ui,
+    url: &str,
+    alt: &str,
+) -> Option<egui::Response> {
     if is_skippable_media_url(url) || alt.eq_ignore_ascii_case("divider") {
-        return;
+        return None;
     }
 
     match app.mod_media.get(url) {
@@ -795,66 +802,160 @@ fn draw_mod_media(app: &mut OxideApp, ui: &mut egui::Ui, url: &str, alt: &str) {
             let frame_idx = if frames.len() == 1 {
                 0
             } else {
-                let total_ms: u64 = frames.iter().map(|f| f.delay_ms.max(30) as u64).sum();
+                let total_ms: u64 = frames.iter().map(|f| f.delay_ms.max(40) as u64).sum();
                 let now_ms = (ui.ctx().input(|i| i.time) * 1000.0) as u64;
                 let pos_ms = if total_ms > 0 { now_ms % total_ms } else { 0 };
                 let mut acc = 0u64;
                 let mut chosen = 0usize;
                 for (idx, f) in frames.iter().enumerate() {
-                    acc += f.delay_ms.max(30) as u64;
+                    acc += f.delay_ms.max(40) as u64;
                     if pos_ms < acc {
                         chosen = idx;
                         break;
                     }
                 }
-                let delay = frames[chosen].delay_ms.max(30) as u64;
+                let delay = frames[chosen].delay_ms.max(40) as u64;
                 ui.ctx()
                     .request_repaint_after(std::time::Duration::from_millis(delay));
                 chosen
             };
 
             let frame = &frames[frame_idx];
-            let tex_key = egui::Id::new(("mod_media_tex", url, frame_idx));
-            let tex = if let Some(h) = ui.ctx().data(|d| d.get_temp::<TextureHandle>(tex_key)) {
-                h
-            } else {
-                let img = ColorImage::from_rgba_unmultiplied(
-                    [frame.width as usize, frame.height as usize],
-                    &frame.rgba,
-                );
-                let h = ui.ctx().load_texture(
-                    format!("media_{}_{}", url, frame_idx),
-                    img,
-                    TextureOptions::LINEAR,
-                );
-                ui.ctx().data_mut(|d| d.insert_temp(tex_key, h.clone()));
-                h
+            let tex_key = egui::Id::new(("mod_media_tex", url));
+            let existing = ui
+                .ctx()
+                .data(|d| d.get_temp::<(TextureHandle, usize)>(tex_key));
+
+            let tex = match existing {
+                Some((mut handle, last_idx)) => {
+                    if last_idx != frame_idx {
+                        let img = ColorImage::from_rgba_unmultiplied(
+                            [frame.width as usize, frame.height as usize],
+                            &frame.rgba,
+                        );
+                        handle.set(img, TextureOptions::LINEAR);
+                        ui.ctx().data_mut(|d| d.insert_temp(tex_key, (handle.clone(), frame_idx)));
+                    }
+                    handle
+                }
+                None => {
+                    let img = ColorImage::from_rgba_unmultiplied(
+                        [frame.width as usize, frame.height as usize],
+                        &frame.rgba,
+                    );
+                    let handle = ui.ctx().load_texture(
+                        format!("media_{}", url),
+                        img,
+                        TextureOptions::LINEAR,
+                    );
+                    ui.ctx()
+                        .data_mut(|d| d.insert_temp(tex_key, (handle.clone(), frame_idx)));
+                    handle
+                }
             };
 
-            let max_w = ui.available_width().min(680.0).max(160.0);
+            let max_w = ui.available_width().min(620.0).max(160.0);
             let aspect = if frame.height > 0 {
                 frame.width as f32 / frame.height as f32
             } else {
                 1.0
             };
             let draw_w = (frame.width as f32).min(max_w);
-            let draw_h = (draw_w / aspect).min(420.0);
-            ui.add(
+            let draw_h = (draw_w / aspect).min(380.0);
+            let resp = ui.add(
                 egui::Image::new(&tex)
                     .fit_to_exact_size(egui::vec2(draw_w, draw_h))
-                    .corner_radius(6.0),
+                    .corner_radius(6.0)
+                    .sense(egui::Sense::click()),
             );
             ui.add_space(4.0);
+            Some(resp)
         }
-        Some(Some(_)) | Some(None) => {}
+        Some(Some(_)) | Some(None) => None,
         None => {
             app.request_mod_media(url.to_string());
             ui.horizontal(|ui| {
                 ui.spinner();
                 ui.label(RichText::new("Loading media...").size(11.5).color(MUTED_FG));
             });
+            None
         }
     }
+}
+
+fn pre_normalize_markdown_blocks(input: &str) -> String {
+    // Collapse multi-line linked images like:
+    // [
+    // ![alt](img)
+    // ](link)
+    // and heading-wrapped images like `# \n![alt](img)` into single-line markdown.
+    let lines: Vec<&str> = input.lines().collect();
+    let mut out = String::with_capacity(input.len());
+    let mut i = 0;
+    while i < lines.len() {
+        let cur = lines[i].trim();
+        if cur == "["
+            && i + 2 < lines.len()
+            && extract_standalone_image(lines[i + 1].trim()).is_some()
+            && let Some(link_rest) = lines[i + 2].trim().strip_prefix("](")
+            && link_rest.ends_with(')')
+        {
+            out.push('[');
+            out.push_str(lines[i + 1].trim());
+            out.push_str("](");
+            out.push_str(link_rest);
+            out.push('\n');
+            i += 3;
+            continue;
+        }
+        if (cur == "#" || cur == "##" || cur == "###" || cur == "####")
+            && i + 1 < lines.len()
+            && extract_standalone_image(lines[i + 1].trim()).is_some()
+        {
+            out.push_str(lines[i + 1].trim());
+            out.push('\n');
+            i += 2;
+            continue;
+        }
+        out.push_str(lines[i]);
+        out.push('\n');
+        i += 1;
+    }
+    out
+}
+
+fn extract_linked_image(line: &str) -> Option<(&str, &str, &str)> {
+    let trimmed = line.trim();
+    let after_open = trimmed.strip_prefix("[![")?;
+    let mid_img = after_open.find("](")?;
+    let alt = &after_open[..mid_img];
+    let after_img_mid = &after_open[mid_img + 2..];
+    let end_img = after_img_mid.find(')')?;
+    let img_url = after_img_mid[..end_img].trim();
+    let after_img = &after_img_mid[end_img + 1..];
+    let after_link_mid = after_img.strip_prefix("](")?;
+    let end_link = after_link_mid.find(')')?;
+    if end_link + 1 != after_link_mid.len() {
+        return None;
+    }
+    let link_url = after_link_mid[..end_link].trim();
+    if (img_url.starts_with("http://") || img_url.starts_with("https://"))
+        && (link_url.starts_with("http://") || link_url.starts_with("https://"))
+    {
+        Some((alt.trim(), img_url, link_url))
+    } else {
+        None
+    }
+}
+
+fn strip_heading_prefix(line: &str) -> &str {
+    let trimmed = line.trim();
+    for pfx in ["#### ", "### ", "## ", "# "] {
+        if let Some(rest) = trimmed.strip_prefix(pfx) {
+            return rest.trim();
+        }
+    }
+    trimmed
 }
 
 fn render_mod_markdown(
@@ -863,7 +964,7 @@ fn render_mod_markdown(
     body: &str,
 ) -> Option<(Option<ContentType>, String)> {
     let mut clicked_modrinth: Option<(Option<ContentType>, String)> = None;
-    let normalized = normalize_html_to_markdown(body);
+    let normalized = pre_normalize_markdown_blocks(&normalize_html_to_markdown(body));
     let mut in_code_block = false;
     let mut code_buf = String::new();
     let mut prev_blank = false;
@@ -871,6 +972,22 @@ fn render_mod_markdown(
     for line in normalized.lines() {
         let trimmed = line.trim();
         if trimmed.starts_with("```") {
+            if !in_code_block && trimmed.len() >= 6 && trimmed[3..].ends_with("```") {
+                let inline_code = trimmed[3..trimmed.len() - 3].trim();
+                if !inline_code.is_empty() {
+                    egui::Frame::new()
+                        .fill(MUTED)
+                        .inner_margin(egui::Margin::symmetric(10, 6))
+                        .stroke(Stroke::new(1.0_f32, BORDER))
+                        .corner_radius(6)
+                        .show(ui, |ui| {
+                            ui.label(RichText::new(inline_code).monospace().size(12.0).color(FG));
+                        });
+                    ui.add_space(4.0);
+                }
+                prev_blank = false;
+                continue;
+            }
             if in_code_block {
                 let block = code_buf.trim_end().to_string();
                 code_buf.clear();
@@ -899,7 +1016,27 @@ fn render_mod_markdown(
             continue;
         }
 
-        if let Some((alt, img_url)) = extract_standalone_image(trimmed) {
+        if let Some((alt, img_url, link_url)) = extract_linked_image(trimmed)
+            && !is_skippable_media_url(img_url)
+        {
+            if let Some(resp) = draw_mod_media(app, ui, img_url, alt) {
+                let resp = resp
+                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                    .on_hover_text(link_url);
+                if resp.clicked() {
+                    if let Some(target) = parse_modrinth_project_url(link_url) {
+                        clicked_modrinth = Some(target);
+                    } else {
+                        let _ = open::that(link_url);
+                    }
+                }
+            }
+            prev_blank = false;
+            continue;
+        }
+
+        let maybe_heading_img = strip_heading_prefix(trimmed);
+        if let Some((alt, img_url)) = extract_standalone_image(maybe_heading_img) {
             draw_mod_media(app, ui, img_url, alt);
             prev_blank = false;
             continue;
@@ -1769,5 +1906,24 @@ mod tests {
         let html = r#"<p><img src="https://cdn.modrinth.com/data/abc/demo.gif" alt="Demo"></p>"#;
         let md = normalize_html_to_markdown(html);
         assert!(md.contains("![Demo](https://cdn.modrinth.com/data/abc/demo.gif)"));
+    }
+
+    #[test]
+    fn test_multiline_linked_image_and_heading_image() {
+        let raw = "[\n![Early Access](https://imgur.com/biQ7K4t.png)\n](https://ko-fi.com/freshlx/posts)\n#\n![Fresh Animations](https://imgur.com/1C9JtlS.png)\n";
+        let norm = pre_normalize_markdown_blocks(raw);
+        assert!(norm.contains("[![Early Access](https://imgur.com/biQ7K4t.png)](https://ko-fi.com/freshlx/posts)"));
+        assert!(norm.contains("![Fresh Animations](https://imgur.com/1C9JtlS.png)"));
+
+        let linked = extract_linked_image("[![Early Access](https://imgur.com/biQ7K4t.png)](https://ko-fi.com/freshlx/posts)");
+        assert_eq!(
+            linked,
+            Some(("Early Access", "https://imgur.com/biQ7K4t.png", "https://ko-fi.com/freshlx/posts"))
+        );
+
+        assert_eq!(
+            extract_standalone_image(strip_heading_prefix("# ![Fresh](https://imgur.com/1C9JtlS.png)")),
+            Some(("Fresh", "https://imgur.com/1C9JtlS.png"))
+        );
     }
 }
