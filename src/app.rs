@@ -434,6 +434,10 @@ impl OxideApp {
             page_anim_start: None,
         };
         app.check_for_updates();
+        app.rt.spawn(async {
+            tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+            let _ = tokio::task::spawn_blocking(crate::updater::cleanup_temp_installers).await;
+        });
         app
     }
 
@@ -1716,11 +1720,7 @@ impl OxideApp {
                             let _ = std::process::Command::new(&path)
                                 .spawn()
                                 .or_else(|_| open::that(&path).map(|_| unreachable!()));
-                            let now = self.egui_ctx.input(|i| i.time);
-                            self.status_toast = Some((
-                                format!("Launched {}", path.file_name().and_then(|n| n.to_str()).unwrap_or("installer")),
-                                now + 5.0,
-                            ));
+                            self.egui_ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                         }
                         Err(e) => {
                             self.status_error = Some(e);

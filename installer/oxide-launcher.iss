@@ -11,6 +11,8 @@ AppPublisherURL=https://github.com/ShirokamiRyzen/Oxide-Launcher
 AppSupportURL=https://github.com/ShirokamiRyzen/Oxide-Launcher/issues
 DefaultDirName={autopf}\Oxide Launcher
 DefaultGroupName=Oxide Launcher
+UsePreviousAppDir=yes
+CloseApplications=yes
 AllowNoIcons=yes
 LicenseFile=..\LICENSE
 OutputDir=..\dist
@@ -50,9 +52,27 @@ Type: dirifempty; Name: "{app}"
 [Code]
 var
   DataDirPage: TInputDirWizardPage;
+  CachedIsUpgrade: Integer;
+
+function IsUpgrade(): Boolean;
+var
+  UninstallKey: string;
+begin
+  if CachedIsUpgrade = -1 then
+  begin
+    UninstallKey := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{8E7B4F2C-1A93-4D6E-9B12-4F5A6E8C1234}_is1';
+    if RegKeyExists(HKCU, UninstallKey) or RegKeyExists(HKLM, UninstallKey) then
+      CachedIsUpgrade := 1
+    else
+      CachedIsUpgrade := 0;
+  end;
+  Result := (CachedIsUpgrade = 1);
+end;
 
 procedure InitializeWizard;
 begin
+  CachedIsUpgrade := -1;
+
   DataDirPage := CreateInputDirPage(
     wpSelectDir,
     'Select Game Data Location',
@@ -63,6 +83,28 @@ begin
   );
   DataDirPage.Add('');
   DataDirPage.Values[0] := ExpandConstant('{localappdata}\Oxide-Data');
+
+  if IsUpgrade() then
+  begin
+    WizardForm.WelcomeLabel1.Caption := 'Update Oxide Launcher to v{#MyAppVersion}';
+    WizardForm.WelcomeLabel2.Caption :=
+      'An existing Oxide Launcher installation was detected on your computer.' + #13#10#13#10 +
+      'Setup will update Oxide Launcher in place and keep all of your instances, accounts, and settings.';
+  end;
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := False;
+  if IsUpgrade() then
+  begin
+    if (PageID = wpLicense) or
+       (PageID = wpSelectDir) or
+       (PageID = DataDirPage.ID) or
+       (PageID = wpSelectProgramGroup) or
+       (PageID = wpSelectTasks) then
+      Result := True;
+  end;
 end;
 
 function JsonEscape(const S: string): string;
@@ -91,15 +133,18 @@ var
 begin
   if CurStep = ssPostInstall then
   begin
-    DataDir := RemoveBackslashUnlessRoot(Trim(DataDirPage.Values[0]));
-    if DataDir <> '' then
+    JsonPath := ExpandConstant('{app}\oxide-paths.json');
+    if (not IsUpgrade()) or (not FileExists(JsonPath)) then
     begin
-      ForceDirectories(DataDir);
-      JsonPath := ExpandConstant('{app}\oxide-paths.json');
-      JsonContent := '{' + #13#10 +
-        '  "data_dir": "' + JsonEscape(DataDir) + '"' + #13#10 +
-        '}' + #13#10;
-      SaveStringToFile(JsonPath, JsonContent, False);
+      DataDir := RemoveBackslashUnlessRoot(Trim(DataDirPage.Values[0]));
+      if DataDir <> '' then
+      begin
+        ForceDirectories(DataDir);
+        JsonContent := '{' + #13#10 +
+          '  "data_dir": "' + JsonEscape(DataDir) + '"' + #13#10 +
+          '}' + #13#10;
+        SaveStringToFile(JsonPath, JsonContent, False);
+      end;
     end;
   end;
 end;
@@ -110,7 +155,10 @@ begin
   Result := '';
   if MemoDirInfo <> '' then
     Result := Result + MemoDirInfo + NewLine + NewLine;
-  Result := Result + 'Game Data Location:' + NewLine + Space + DataDirPage.Values[0] + NewLine + NewLine;
+  if IsUpgrade() then
+    Result := Result + 'Mode:' + NewLine + Space + 'Update existing installation (keeping game data)' + NewLine + NewLine
+  else
+    Result := Result + 'Game Data Location:' + NewLine + Space + DataDirPage.Values[0] + NewLine + NewLine;
   if MemoGroupInfo <> '' then
     Result := Result + MemoGroupInfo + NewLine + NewLine;
   if MemoTasksInfo <> '' then

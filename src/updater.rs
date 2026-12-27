@@ -83,6 +83,22 @@ pub async fn download_update_installer(
     Ok(dest)
 }
 
+/// Removes previously downloaded `Oxide-Installer-*.exe` files from the temp directory.
+pub fn cleanup_temp_installers() {
+    let Ok(entries) = std::fs::read_dir(std::env::temp_dir()) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if let Some(name) = path.file_name().and_then(|n| n.to_str())
+            && name.starts_with("Oxide-Installer-")
+            && name.ends_with(".exe")
+        {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
