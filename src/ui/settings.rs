@@ -1,15 +1,15 @@
 use crate::app::OxideApp;
 use crate::models::JvmPreset;
 use crate::ui::{
-    BORDER, BORDER_HOVER, DESTRUCTIVE, FG, MUTED, MUTED_FG, WIN_ACCENT, badge, card_frame,
+    BORDER, BORDER_HOVER, DESTRUCTIVE, FG, HOVER, MUTED, MUTED_FG, WIN_ACCENT, badge, card_frame,
     modal_backdrop_and_offset, outline_button, primary_button, secondary_button, segmented_tabs,
     sleek_slider_u32, sleek_slider_usize, toggle_switch,
 };
-use egui::{Color32, RichText, ScrollArea, Stroke};
+use egui::{RichText, ScrollArea, Stroke};
 
 fn preset_pill(ui: &mut egui::Ui, label: &str, active: bool) -> bool {
     let (fill, text_col, stroke_col) = if active {
-        (Color32::from_rgb(39, 39, 42), FG, WIN_ACCENT)
+        (HOVER, FG, WIN_ACCENT)
     } else {
         (MUTED, MUTED_FG, BORDER)
     };

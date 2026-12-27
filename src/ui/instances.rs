@@ -89,13 +89,15 @@ pub fn draw_instances(app: &mut OxideApp, ui: &mut egui::Ui) {
 
 fn draw_instance_detail(app: &mut OxideApp, ui: &mut egui::Ui, inst: &Instance) {
     ui.horizontal(|ui| {
-        if ui.add(outline_button("<- Back")).clicked() {
+        if ui.add(outline_button("<- Instances")).clicked() {
             app.selected_instance_id = None;
             return;
         }
         ui.add_space(6.0);
         draw_loader_icon(ui, inst.loader, 22.0);
-        ui.heading(RichText::new(&inst.name).size(20.0).strong().color(FG));
+        ui.add(
+            egui::Label::new(RichText::new(&inst.name).size(19.0).strong().color(FG)).truncate(),
+        );
         badge(ui, &inst.mc_version);
         badge(ui, inst.loader.display_name());
 

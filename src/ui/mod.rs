@@ -11,22 +11,25 @@ pub mod updates;
 use egui::{Color32, CornerRadius, FontData, FontDefinitions, FontFamily, Margin, Stroke, Visuals};
 use std::sync::Arc;
 
-// shadcn/ui Zinc Dark palette
-pub const BG: Color32 = Color32::from_rgb(9, 9, 11); // #09090B (zinc-950)
-pub const CARD: Color32 = Color32::from_rgb(12, 12, 15); // #0C0C0F
-pub const MUTED: Color32 = Color32::from_rgb(24, 24, 27); // #18181B (zinc-900)
-pub const HOVER: Color32 = Color32::from_rgb(39, 39, 42); // #27272A (zinc-800)
-pub const BORDER: Color32 = Color32::from_rgb(39, 39, 42); // #27272A (zinc-800)
-pub const BORDER_HOVER: Color32 = Color32::from_rgb(63, 63, 70); // #3F3F46 (zinc-700)
-pub const FG: Color32 = Color32::from_rgb(250, 250, 250); // #FAFAFA (zinc-50)
-pub const MUTED_FG: Color32 = Color32::from_rgb(161, 161, 170); // #A1A1AA (zinc-400)
-pub const PRIMARY_BG: Color32 = Color32::from_rgb(250, 250, 250); // #FAFAFA
-pub const PRIMARY_FG: Color32 = Color32::from_rgb(9, 9, 11); // #09090B
-pub const DESTRUCTIVE: Color32 = Color32::from_rgb(239, 68, 68); // #EF4444
-pub const DESTRUCTIVE_BG: Color32 = Color32::from_rgb(42, 18, 21); // #2A1215
-pub const DESTRUCTIVE_BORDER: Color32 = Color32::from_rgb(127, 29, 29); // #7F1D1D
-pub const SUCCESS: Color32 = Color32::from_rgb(34, 197, 94); // #22C55E
-pub const WIN_ACCENT: Color32 = Color32::from_rgb(96, 205, 255); // #60CDFF (Windows 11 dark accent)
+// Eye-friendly Oxide Slate Dark palette with Oxidized Copper + Patina accents
+pub const BG: Color32 = Color32::from_rgb(22, 25, 29); // #16191D
+pub const SIDEBAR_BG: Color32 = Color32::from_rgb(18, 21, 25); // #121519
+pub const CARD: Color32 = Color32::from_rgb(29, 33, 39); // #1D2127
+pub const MUTED: Color32 = Color32::from_rgb(37, 42, 50); // #252A32
+pub const HOVER: Color32 = Color32::from_rgb(46, 52, 62); // #2E343E
+pub const BORDER: Color32 = Color32::from_rgb(48, 55, 66); // #303742
+pub const BORDER_HOVER: Color32 = Color32::from_rgb(70, 80, 95); // #46505F
+pub const FG: Color32 = Color32::from_rgb(230, 235, 241); // #E6EBF1
+pub const BODY_FG: Color32 = Color32::from_rgb(198, 206, 218); // #C6CEDA
+pub const MUTED_FG: Color32 = Color32::from_rgb(148, 160, 176); // #94A0B0
+pub const PRIMARY_BG: Color32 = Color32::from_rgb(212, 119, 68); // #D47744 (Oxide Copper)
+pub const PRIMARY_FG: Color32 = Color32::from_rgb(20, 17, 15); // #14110F
+pub const OXIDE_ACCENT: Color32 = Color32::from_rgb(78, 200, 184); // #4EC8B8 (Verdigris Patina)
+pub const DESTRUCTIVE: Color32 = Color32::from_rgb(248, 113, 113); // #F87171
+pub const DESTRUCTIVE_BG: Color32 = Color32::from_rgb(51, 30, 34); // #331E22
+pub const DESTRUCTIVE_BORDER: Color32 = Color32::from_rgb(127, 52, 60); // #7F343C
+pub const SUCCESS: Color32 = Color32::from_rgb(52, 211, 153); // #34D399
+pub const WIN_ACCENT: Color32 = OXIDE_ACCENT;
 
 pub fn apply_theme(ctx: &egui::Context) {
     load_native_fonts(ctx);
@@ -35,7 +38,7 @@ pub fn apply_theme(ctx: &egui::Context) {
     visuals.window_fill = BG;
     visuals.panel_fill = BG;
     visuals.faint_bg_color = MUTED;
-    visuals.extreme_bg_color = Color32::from_rgb(15, 15, 18);
+    visuals.extreme_bg_color = Color32::from_rgb(26, 30, 36);
 
     visuals.widgets.noninteractive.bg_fill = CARD;
     visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, BORDER);
@@ -53,12 +56,13 @@ pub fn apply_theme(ctx: &egui::Context) {
     visuals.widgets.hovered.corner_radius = CornerRadius::same(6);
 
     visuals.widgets.active.bg_fill = HOVER;
-    visuals.widgets.active.bg_stroke = Stroke::new(1.0_f32, FG);
+    visuals.widgets.active.bg_stroke = Stroke::new(1.0_f32, OXIDE_ACCENT);
     visuals.widgets.active.fg_stroke = Stroke::new(1.0_f32, FG);
     visuals.widgets.active.corner_radius = CornerRadius::same(6);
 
-    visuals.selection.bg_fill = Color32::from_rgb(39, 39, 42);
-    visuals.selection.stroke = Stroke::new(1.0_f32, FG);
+    visuals.selection.bg_fill = Color32::from_rgba_unmultiplied(78, 200, 184, 55);
+    visuals.selection.stroke = Stroke::new(1.0_f32, OXIDE_ACCENT);
+    visuals.hyperlink_color = OXIDE_ACCENT;
     visuals.window_stroke = Stroke::new(1.0_f32, BORDER);
     visuals.window_corner_radius = CornerRadius::same(8);
     visuals.popup_shadow = egui::epaint::Shadow::NONE;
@@ -160,7 +164,8 @@ pub fn card_frame() -> egui::Frame {
 pub fn primary_button(text: &str) -> egui::Button<'_> {
     egui::Button::new(egui::RichText::new(text).color(PRIMARY_FG).strong().size(13.0))
         .fill(PRIMARY_BG)
-        .stroke(Stroke::new(1.0_f32, PRIMARY_BG))
+        .stroke(Stroke::new(1.0_f32, Color32::from_rgb(228, 138, 86)))
+        .corner_radius(6)
 }
 
 pub fn secondary_button(text: &str) -> egui::Button<'_> {
@@ -243,8 +248,8 @@ pub fn segmented_tabs<T: PartialEq + Copy>(
                     let t = ui
                         .ctx()
                         .animate_bool_with_time(ui.id().with(("seg_tab", idx)), active, 0.14);
-                    let fill = lerp_color(Color32::TRANSPARENT, BG, t);
-                    let stroke_col = lerp_color(Color32::TRANSPARENT, BORDER, t);
+                    let fill = lerp_color(Color32::TRANSPARENT, CARD, t);
+                    let stroke_col = lerp_color(Color32::TRANSPARENT, BORDER_HOVER, t);
                     let color = lerp_color(MUTED_FG, FG, t);
                     let btn = egui::Button::new(egui::RichText::new(*label).color(color).size(12.5))
                         .fill(fill)
@@ -338,7 +343,7 @@ pub fn draw_confirm_modal(app: &mut crate::app::OxideApp, ctx: &egui::Context) {
 pub fn win11_progress_bar(ui: &mut egui::Ui, progress: Option<f32>, width: f32) {
     let (rect, _) = ui.allocate_exact_size(egui::vec2(width, 4.0), egui::Sense::hover());
     let p = ui.painter();
-    let track_col = Color32::from_rgb(50, 50, 54);
+    let track_col = BORDER;
     p.rect_filled(rect, 2.0, track_col);
 
     match progress {
@@ -384,13 +389,13 @@ pub fn toggle_switch(ui: &mut egui::Ui, value: &mut bool) -> egui::Response {
         .ctx()
         .animate_bool_with_time(resp.id, *value, 0.14);
     let track_off = if resp.hovered() {
-        Color32::from_rgb(52, 52, 58)
+        HOVER
     } else {
         MUTED
     };
     let track_col = lerp_color(track_off, WIN_ACCENT, t);
     let stroke_col = lerp_color(BORDER_HOVER, WIN_ACCENT, t);
-    let thumb_col = lerp_color(Color32::from_rgb(161, 161, 170), Color32::from_rgb(12, 12, 15), t);
+    let thumb_col = lerp_color(MUTED_FG, BG, t);
 
     let p = ui.painter();
     p.rect_filled(rect, 10.0, track_col);
@@ -439,7 +444,7 @@ fn sleek_slider_raw(
     p.rect_filled(
         egui::Rect::from_min_max(egui::pos2(track_x0, cy - 2.0), egui::pos2(track_x1, cy + 2.0)),
         2.0,
-        Color32::from_rgb(45, 45, 50),
+        BORDER,
     );
     if thumb_x > track_x0 {
         p.rect_filled(
@@ -453,7 +458,7 @@ fn sleek_slider_raw(
         p.circle_filled(
             egui::pos2(thumb_x, cy),
             10.5,
-            Color32::from_rgba_unmultiplied(96, 205, 255, 36),
+            Color32::from_rgba_unmultiplied(78, 200, 184, 38),
         );
     }
     p.circle_filled(egui::pos2(thumb_x, cy), 6.5, FG);

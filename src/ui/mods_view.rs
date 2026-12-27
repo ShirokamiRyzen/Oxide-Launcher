@@ -7,7 +7,7 @@ use crate::mods::toggle_mod_enabled;
 use crate::ui::icons::draw_mod_icon;
 use crate::ui::instances::build_unified_version_options;
 use crate::ui::{
-    BORDER, DESTRUCTIVE, FG, MUTED, MUTED_FG, SUCCESS, WIN_ACCENT, badge, card_frame,
+    BODY_FG, BORDER, DESTRUCTIVE, FG, MUTED, MUTED_FG, SUCCESS, WIN_ACCENT, badge, card_frame,
     destructive_button, modal_backdrop_and_offset, outline_button, primary_button,
     secondary_button, segmented_tabs,
 };
@@ -22,7 +22,7 @@ pub fn draw_content_tab(
     let items = app.installed_list(kind).to_vec();
     let can_check_updates = kind != ContentType::Mod || instance.loader != LoaderType::Vanilla;
 
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         if ui.add(outline_button("Refresh")).clicked() {
             app.scan_instance_content(&instance.id, kind);
         }
@@ -65,13 +65,11 @@ pub fn draw_content_tab(
             app.update_all_content(instance, kind);
         }
 
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.add(outline_button("Open Folder")).clicked() {
-                let dir = app.config.instance_content_dir(&instance.id, kind);
-                let _ = std::fs::create_dir_all(&dir);
-                let _ = open::that(dir);
-            }
-        });
+        if ui.add(outline_button("Open Folder")).clicked() {
+            let dir = app.config.instance_content_dir(&instance.id, kind);
+            let _ = std::fs::create_dir_all(&dir);
+            let _ = open::that(dir);
+        }
     });
 
     ui.add_space(8.0);
@@ -106,9 +104,15 @@ pub fn draw_content_tab(
                     }
 
                     ui.vertical(|ui| {
+                        ui.set_max_width((ui.available_width() - 210.0).max(160.0));
                         let title_color = if m.enabled { FG } else { MUTED_FG };
                         ui.label(RichText::new(&m.name).strong().color(title_color));
-                        ui.label(RichText::new(&m.filename).size(11.5).color(MUTED_FG));
+                        ui.add(
+                            egui::Label::new(
+                                RichText::new(&m.filename).size(11.5).color(MUTED_FG),
+                            )
+                            .truncate(),
+                        );
                     });
 
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -277,9 +281,20 @@ pub fn draw_browse_tab(app: &mut OxideApp, ui: &mut egui::Ui, instance: &Instanc
                         draw_mod_icon(ui, &hit.project_id, icon_bytes, 40.0);
                         ui.add_space(4.0);
                         ui.vertical(|ui| {
-                            ui.set_max_width((ui.available_width() - 165.0).max(160.0));
-                            ui.horizontal(|ui| {
-                                ui.label(RichText::new(&hit.title).strong().size(14.0).color(FG));
+                            ui.set_max_width((ui.available_width() - 180.0).max(160.0));
+                            ui.horizontal_wrapped(|ui| {
+                                let title_resp = ui.add(
+                                    egui::Label::new(
+                                        RichText::new(&hit.title).strong().size(14.0).color(FG),
+                                    )
+                                    .sense(egui::Sense::click()),
+                                );
+                                if title_resp.hovered() {
+                                    ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                                }
+                                if title_resp.clicked() {
+                                    open_detail_pid = Some(hit.project_id.clone());
+                                }
                                 if !hit.author.is_empty() {
                                     ui.label(
                                         RichText::new(format!("by {}", hit.author))
@@ -369,24 +384,11 @@ fn draw_mod_detail_view(
     let mut go_back = false;
     let mut install_latest: Option<ModrinthVersion> = None;
 
+    // Row 1: Breadcrumb back + primary actions (never overlaps description)
     ui.horizontal(|ui| {
-        if ui.add(outline_button("<- Back")).clicked() {
+        if ui.add(outline_button("<- Back to Browse")).clicked() {
             go_back = true;
         }
-        let icon_bytes = app.mod_icons.get(&detail.id).map(|v| v.as_slice());
-        draw_mod_icon(ui, &detail.id, icon_bytes, 40.0);
-        ui.vertical(|ui| {
-            ui.horizontal(|ui| {
-                ui.heading(RichText::new(&detail.title).size(18.0).strong().color(FG));
-                badge(ui, &format!("{} dl", format_downloads(detail.downloads)));
-                badge(ui, &format!("{} followers", format_downloads(detail.followers)));
-                if let Some(lic) = &detail.license {
-                    badge(ui, &lic.id);
-                }
-            });
-            ui.label(RichText::new(&detail.description).size(12.0).color(MUTED_FG));
-        });
-
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if let Some(latest) = versions.first().cloned() {
                 let busy = app.installing_keys.contains(&latest.id);
@@ -415,7 +417,33 @@ fn draw_mod_detail_view(
         app.install_modrinth_version(instance, kind, latest);
     }
 
-    ui.add_space(8.0);
+    ui.add_space(10.0);
+
+    // Row 2: Mod identity & full-width wrapping description
+    ui.horizontal(|ui| {
+        let icon_bytes = app.mod_icons.get(&detail.id).map(|v| v.as_slice());
+        draw_mod_icon(ui, &detail.id, icon_bytes, 48.0);
+        ui.add_space(6.0);
+        ui.vertical(|ui| {
+            ui.set_max_width(ui.available_width());
+            ui.horizontal_wrapped(|ui| {
+                ui.heading(RichText::new(&detail.title).size(18.0).strong().color(FG));
+                badge(ui, &format!("{} dl", format_downloads(detail.downloads)));
+                badge(ui, &format!("{} followers", format_downloads(detail.followers)));
+                if let Some(lic) = &detail.license {
+                    badge(ui, &lic.id);
+                }
+            });
+            ui.add_space(2.0);
+            ui.label(
+                RichText::new(&detail.description)
+                    .size(12.5)
+                    .color(MUTED_FG),
+            );
+        });
+    });
+
+    ui.add_space(10.0);
     ui.horizontal(|ui| {
         segmented_tabs(
             ui,
@@ -450,20 +478,25 @@ fn draw_mod_detail_view(
 
     match app.mod_detail_tab {
         ModDetailTab::Overview => {
-            card_frame().show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ScrollArea::vertical().show(ui, |ui| {
-                    if !detail.categories.is_empty() {
-                        ui.horizontal_wrapped(|ui| {
-                            for c in &detail.categories {
-                                badge(ui, c);
+            card_frame()
+                .inner_margin(egui::Margin::same(16))
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ScrollArea::vertical()
+                        .id_salt("mod_overview_scroll")
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            if !detail.categories.is_empty() {
+                                ui.horizontal_wrapped(|ui| {
+                                    for c in &detail.categories {
+                                        badge(ui, c);
+                                    }
+                                });
+                                ui.add_space(8.0);
                             }
+                            render_clean_markdown(ui, &detail.body);
                         });
-                        ui.add_space(8.0);
-                    }
-                    render_clean_markdown(ui, &detail.body);
                 });
-            });
         }
         ModDetailTab::Versions => {
             if versions.is_empty() {
@@ -482,55 +515,65 @@ fn draw_mod_detail_view(
             }
 
             let mut install_ver: Option<ModrinthVersion> = None;
-            ScrollArea::vertical().show(ui, |ui| {
-                for v in versions {
-                    card_frame().show(ui, |ui| {
-                        ui.set_width(ui.available_width());
-                        ui.horizontal(|ui| {
-                            ui.vertical(|ui| {
-                                ui.horizontal(|ui| {
-                                    ui.label(
-                                        RichText::new(&v.name)
-                                            .strong()
-                                            .size(13.5)
-                                            .color(FG),
-                                    );
-                                    badge(ui, &v.version_number);
-                                    for l in &v.loaders {
-                                        badge(ui, l);
-                                    }
-                                });
-                                ui.label(
-                                    RichText::new(format!(
-                                        "MC: {}",
+            ScrollArea::vertical()
+                .id_salt("mod_versions_scroll")
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    for v in versions {
+                        card_frame().show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            ui.horizontal(|ui| {
+                                ui.vertical(|ui| {
+                                    ui.set_max_width((ui.available_width() - 120.0).max(160.0));
+                                    ui.horizontal_wrapped(|ui| {
+                                        ui.label(
+                                            RichText::new(&v.name)
+                                                .strong()
+                                                .size(13.5)
+                                                .color(FG),
+                                        );
+                                        badge(ui, &v.version_number);
+                                        for l in &v.loaders {
+                                            badge(ui, l);
+                                        }
+                                    });
+                                    let mc_summary = if v.game_versions.len() > 6 {
+                                        format!(
+                                            "{} +{} more",
+                                            v.game_versions[..6].join(", "),
+                                            v.game_versions.len() - 6
+                                        )
+                                    } else {
                                         v.game_versions.join(", ")
-                                    ))
-                                    .size(11.5)
-                                    .color(MUTED_FG),
+                                    };
+                                    ui.label(
+                                        RichText::new(format!("MC: {}", mc_summary))
+                                            .size(11.5)
+                                            .color(MUTED_FG),
+                                    );
+                                });
+
+                                ui.with_layout(
+                                    egui::Layout::right_to_left(egui::Align::Center),
+                                    |ui| {
+                                        let busy = app.installing_keys.contains(&v.id);
+                                        if busy {
+                                            ui.spinner();
+                                            ui.label(
+                                                RichText::new("Installing...")
+                                                    .size(12.0)
+                                                    .color(MUTED_FG),
+                                            );
+                                        } else if ui.add(secondary_button("Install")).clicked() {
+                                            install_ver = Some(v.clone());
+                                        }
+                                    },
                                 );
                             });
-
-                            ui.with_layout(
-                                egui::Layout::right_to_left(egui::Align::Center),
-                                |ui| {
-                                    let busy = app.installing_keys.contains(&v.id);
-                                    if busy {
-                                        ui.spinner();
-                                        ui.label(
-                                            RichText::new("Installing...")
-                                                .size(12.0)
-                                                .color(MUTED_FG),
-                                        );
-                                    } else if ui.add(secondary_button("Install")).clicked() {
-                                        install_ver = Some(v.clone());
-                                    }
-                                },
-                            );
                         });
-                    });
-                    ui.add_space(6.0);
-                }
-            });
+                        ui.add_space(6.0);
+                    }
+                });
 
             if let Some(ver) = install_ver {
                 app.install_modrinth_version(instance, kind, ver);
@@ -542,79 +585,125 @@ fn draw_mod_detail_view(
 pub fn render_clean_markdown(ui: &mut egui::Ui, body: &str) {
     let normalized = normalize_html_to_markdown(body);
     let mut in_code_block = false;
+    let mut code_buf = String::new();
+    let mut prev_blank = false;
 
     for line in normalized.lines() {
         let trimmed = line.trim();
         if trimmed.starts_with("```") {
-            in_code_block = !in_code_block;
-            ui.add_space(4.0);
+            if in_code_block {
+                let block = code_buf.trim_end().to_string();
+                code_buf.clear();
+                if !block.is_empty() {
+                    egui::Frame::new()
+                        .fill(MUTED)
+                        .inner_margin(egui::Margin::symmetric(10, 8))
+                        .stroke(Stroke::new(1.0_f32, BORDER))
+                        .corner_radius(6)
+                        .show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            ui.label(RichText::new(block).monospace().size(12.0).color(FG));
+                        });
+                    ui.add_space(4.0);
+                }
+                in_code_block = false;
+            } else {
+                in_code_block = true;
+            }
+            prev_blank = false;
             continue;
         }
         if in_code_block {
-            ui.label(
-                RichText::new(line)
-                    .monospace()
-                    .size(12.0)
-                    .color(Color32::from_rgb(212, 212, 216)),
-            );
+            code_buf.push_str(line);
+            code_buf.push('\n');
             continue;
         }
-        if trimmed.is_empty() {
-            ui.add_space(5.0);
+
+        let cleaned = strip_standalone_markdown_images(trimmed);
+        let cleaned = cleaned.trim();
+        if cleaned.is_empty() {
+            if !prev_blank {
+                ui.add_space(5.0);
+                prev_blank = true;
+            }
             continue;
         }
-        if trimmed == "---" || trimmed == "***" || trimmed == "___" {
+        prev_blank = false;
+
+        if cleaned == "---" || cleaned == "***" || cleaned == "___" {
             ui.add_space(4.0);
             ui.separator();
             ui.add_space(4.0);
             continue;
         }
-        // Skip standalone markdown image badges/dividers
-        if trimmed.starts_with("![") && trimmed.ends_with(')') && !trimmed.contains("](") {
-            continue;
-        }
-        if trimmed.starts_with("![") && trimmed.contains("](") && trimmed.ends_with(')') {
-            let after_alt = trimmed.find("](").unwrap_or(0);
-            let rest = &trimmed[after_alt + 2..trimmed.len() - 1];
-            if !rest.contains("](") {
-                continue;
-            }
-        }
 
-        if let Some(h) = trimmed.strip_prefix("#### ") {
+        if let Some(h) = cleaned.strip_prefix("#### ") {
             ui.add_space(4.0);
             ui.label(RichText::new(strip_inline_markers(h)).strong().size(13.5).color(FG));
-        } else if let Some(h) = trimmed.strip_prefix("### ") {
+        } else if let Some(h) = cleaned.strip_prefix("### ") {
             ui.add_space(5.0);
             ui.label(RichText::new(strip_inline_markers(h)).strong().size(14.5).color(FG));
-        } else if let Some(h) = trimmed.strip_prefix("## ") {
+        } else if let Some(h) = cleaned.strip_prefix("## ") {
             ui.add_space(7.0);
             ui.label(RichText::new(strip_inline_markers(h)).strong().size(16.0).color(FG));
-        } else if let Some(h) = trimmed.strip_prefix("# ") {
+        } else if let Some(h) = cleaned.strip_prefix("# ") {
             ui.add_space(9.0);
             ui.label(RichText::new(strip_inline_markers(h)).strong().size(18.0).color(FG));
-        } else if let Some(q) = trimmed.strip_prefix("> ") {
+        } else if let Some(q) = cleaned.strip_prefix("> ") {
             egui::Frame::new()
                 .fill(MUTED)
                 .inner_margin(egui::Margin::symmetric(10, 5))
                 .stroke(Stroke::new(1.0_f32, BORDER))
                 .corner_radius(4)
                 .show(ui, |ui| {
-                    render_inline_rich(ui, q, MUTED_FG);
+                    render_inline_rich(ui, q, BODY_FG);
                 });
-        } else if let Some(item) = trimmed
+        } else if let Some(item) = cleaned
             .strip_prefix("- ")
-            .or_else(|| trimmed.strip_prefix("* "))
-            .or_else(|| trimmed.strip_prefix("+ "))
+            .or_else(|| cleaned.strip_prefix("* "))
+            .or_else(|| cleaned.strip_prefix("+ "))
         {
             ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new("•").size(12.5).color(WIN_ACCENT));
-                render_inline_rich(ui, item, MUTED_FG);
+                render_inline_rich(ui, item, BODY_FG);
             });
         } else {
-            render_inline_rich(ui, trimmed, MUTED_FG);
+            render_inline_rich(ui, cleaned, BODY_FG);
         }
     }
+
+    if in_code_block && !code_buf.trim().is_empty() {
+        egui::Frame::new()
+            .fill(MUTED)
+            .inner_margin(egui::Margin::symmetric(10, 8))
+            .stroke(Stroke::new(1.0_f32, BORDER))
+            .corner_radius(6)
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.label(RichText::new(code_buf.trim_end()).monospace().size(12.0).color(FG));
+            });
+    }
+}
+
+fn strip_standalone_markdown_images(line: &str) -> String {
+    let mut out = String::with_capacity(line.len());
+    let mut rest = line;
+
+    while let Some(pos) = rest.find("![") {
+        out.push_str(&rest[..pos]);
+        let after_bang = &rest[pos + 1..]; // starts with '['
+        if let Some(mid) = after_bang.find("](") {
+            let after_mid = &after_bang[mid + 2..];
+            if let Some(close_p) = after_mid.find(')') {
+                rest = &after_mid[close_p + 1..];
+                continue;
+            }
+        }
+        out.push_str("![");
+        rest = &rest[pos + 2..];
+    }
+    out.push_str(rest);
+    out
 }
 
 fn strip_inline_markers(s: &str) -> String {
@@ -622,13 +711,15 @@ fn strip_inline_markers(s: &str) -> String {
 }
 
 fn render_inline_rich(ui: &mut egui::Ui, line: &str, base_color: Color32) {
-    // Extract clickable links `[text](url)` if present on the line
-    if line.contains("](") {
+    // Convert nested image-links `[![alt](img)](url)` -> `[alt](url)` before parsing links
+    let normalized_links = simplify_nested_image_links(line);
+    let line_ref = normalized_links.as_str();
+
+    if line_ref.contains("](") {
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = 3.0;
-            let mut rest = line;
+            let mut rest = line_ref;
             while let Some(open_b) = rest.find('[') {
-                // Skip markdown images `![alt](url)`
                 let is_img = open_b > 0 && rest.as_bytes()[open_b - 1] == b'!';
                 if let Some(mid) = rest[open_b..].find("](")
                     && let Some(close_p) = rest[open_b + mid + 2..].find(')')
@@ -642,7 +733,11 @@ fn render_inline_rich(ui: &mut egui::Ui, line: &str, base_color: Color32) {
                     let url = &rest[open_b + mid + 2..open_b + mid + 2 + close_p];
                     if !is_img && !label.is_empty() {
                         if ui
-                            .link(RichText::new(strip_inline_markers(label)).size(12.5).color(WIN_ACCENT))
+                            .link(
+                                RichText::new(strip_inline_markers(label))
+                                    .size(12.5)
+                                    .color(WIN_ACCENT),
+                            )
                             .clicked()
                         {
                             let _ = open::that(url);
@@ -658,8 +753,40 @@ fn render_inline_rich(ui: &mut egui::Ui, line: &str, base_color: Color32) {
             }
         });
     } else {
-        ui.label(layout_inline_job(line, base_color));
+        ui.label(layout_inline_job(line_ref, base_color));
     }
+}
+
+fn simplify_nested_image_links(line: &str) -> String {
+    let mut out = String::with_capacity(line.len());
+    let mut rest = line;
+    while let Some(start) = rest.find("[![") {
+        out.push_str(&rest[..start]);
+        let inner = &rest[start + 2..]; // starts with '[' of inner ![alt](img)
+        if let Some(inner_mid) = inner.find("](")
+            && let Some(inner_end) = inner[inner_mid + 2..].find(')')
+        {
+            let alt = inner[1..inner_mid].trim();
+            let after_img = &inner[inner_mid + 2 + inner_end + 1..];
+            if let Some(after_outer_mid) = after_img.strip_prefix("](")
+                && let Some(outer_end) = after_outer_mid.find(')')
+            {
+                let url = after_outer_mid[..outer_end].trim();
+                let label = if alt.is_empty() { "Link" } else { alt };
+                out.push('[');
+                out.push_str(label);
+                out.push_str("](");
+                out.push_str(url);
+                out.push(')');
+                rest = &after_outer_mid[outer_end + 1..];
+                continue;
+            }
+        }
+        out.push_str("[![");
+        rest = &rest[start + 3..];
+    }
+    out.push_str(rest);
+    out
 }
 
 fn layout_inline_job(text: &str, base_color: Color32) -> LayoutJob {
@@ -682,8 +809,8 @@ fn layout_inline_job(text: &str, base_color: Color32) -> LayoutJob {
     };
 
     let mut i = 0;
-    let bytes = text.as_bytes();
-    while i < bytes.len() {
+    let len = text.len();
+    while i < len {
         if text[i..].starts_with("**")
             && let Some(end) = text[i + 2..].find("**")
         {
@@ -691,24 +818,41 @@ fn layout_inline_job(text: &str, base_color: Color32) -> LayoutJob {
             i += 4 + end;
             continue;
         }
-        if bytes[i] == b'`'
+        if text.as_bytes()[i] == b'`'
             && let Some(end) = text[i + 1..].find('`')
         {
             job.append(&text[i + 1..i + 1 + end], 0.0, code_fmt.clone());
             i += 2 + end;
             continue;
         }
-        let next = text[i + 1..]
+        let ch_len = text[i..].chars().next().map_or(1, |c| c.len_utf8());
+        let next = text[i + ch_len..]
             .find(['*', '`'])
-            .map(|p| i + 1 + p)
-            .unwrap_or(bytes.len());
+            .map(|p| i + ch_len + p)
+            .unwrap_or(len);
         job.append(&text[i..next], 0.0, normal.clone());
         i = next;
     }
     job
 }
 
-fn normalize_html_to_markdown(input: &str) -> String {
+fn find_ascii_ci(haystack: &str, needle_lower_ascii: &str) -> Option<usize> {
+    let h = haystack.as_bytes();
+    let n = needle_lower_ascii.as_bytes();
+    if n.is_empty() {
+        return Some(0);
+    }
+    h.windows(n.len()).position(|w| w.eq_ignore_ascii_case(n))
+}
+
+pub fn normalize_html_to_markdown(input: &str) -> String {
+    normalize_html_inner(input, 0)
+}
+
+fn normalize_html_inner(input: &str, depth: usize) -> String {
+    if depth >= 8 {
+        return decode_html_entities(input);
+    }
     let mut out = String::with_capacity(input.len());
     let mut rest = input;
 
@@ -721,73 +865,155 @@ fn normalize_html_to_markdown(input: &str) -> String {
             continue;
         };
         let tag_raw = after_lt[..gt].trim();
-        let tag_lower = tag_raw.to_lowercase();
+        let tag_name = tag_raw
+            .split(|c: char| c.is_whitespace() || c == '/')
+            .next()
+            .unwrap_or("");
         rest = &after_lt[gt + 1..];
 
-        if tag_lower.starts_with("br") || tag_lower == "p" || tag_lower.starts_with("p ") || tag_lower == "/p" {
+        if tag_name.eq_ignore_ascii_case("br")
+            || tag_name.eq_ignore_ascii_case("p")
+            || tag_name.eq_ignore_ascii_case("/p")
+            || tag_name.eq_ignore_ascii_case("div")
+            || tag_name.eq_ignore_ascii_case("/div")
+            || tag_name.eq_ignore_ascii_case("summary")
+            || tag_name.eq_ignore_ascii_case("/summary")
+        {
             out.push('\n');
-        } else if tag_lower.starts_with("hr") {
+        } else if tag_name.eq_ignore_ascii_case("hr") {
             out.push_str("\n---\n");
-        } else if tag_lower == "h1" {
+        } else if tag_name.eq_ignore_ascii_case("h1") {
             out.push_str("\n# ");
-        } else if tag_lower == "h2" {
+        } else if tag_name.eq_ignore_ascii_case("h2") {
             out.push_str("\n## ");
-        } else if tag_lower == "h3" {
+        } else if tag_name.eq_ignore_ascii_case("h3") {
             out.push_str("\n### ");
-        } else if tag_lower == "/h1" || tag_lower == "/h2" || tag_lower == "/h3" {
+        } else if tag_name.eq_ignore_ascii_case("h4") {
+            out.push_str("\n#### ");
+        } else if tag_name.eq_ignore_ascii_case("/h1")
+            || tag_name.eq_ignore_ascii_case("/h2")
+            || tag_name.eq_ignore_ascii_case("/h3")
+            || tag_name.eq_ignore_ascii_case("/h4")
+        {
             out.push('\n');
-        } else if tag_lower == "li" || tag_lower.starts_with("li ") {
+        } else if tag_name.eq_ignore_ascii_case("li") {
             out.push_str("\n- ");
-        } else if tag_lower == "/li" {
+        } else if tag_name.eq_ignore_ascii_case("/li") {
             out.push('\n');
-        } else if tag_lower == "b" || tag_lower == "strong" || tag_lower == "/b" || tag_lower == "/strong" {
+        } else if tag_name.eq_ignore_ascii_case("b")
+            || tag_name.eq_ignore_ascii_case("strong")
+            || tag_name.eq_ignore_ascii_case("/b")
+            || tag_name.eq_ignore_ascii_case("/strong")
+        {
             out.push_str("**");
-        } else if tag_lower == "code" || tag_lower == "/code" {
+        } else if tag_name.eq_ignore_ascii_case("code")
+            || tag_name.eq_ignore_ascii_case("/code")
+        {
             out.push('`');
-        } else if tag_lower.starts_with("a ") {
-            if let Some(href) = extract_attr(tag_raw, "href")
-                && let Some(end_a) = rest.to_lowercase().find("</a>")
+        } else if tag_name.eq_ignore_ascii_case("script")
+            || tag_name.eq_ignore_ascii_case("style")
+            || tag_name.eq_ignore_ascii_case("svg")
+        {
+            let close_tag = format!("</{}>", tag_name.to_ascii_lowercase());
+            if let Some(end_idx) = find_ascii_ci(rest, &close_tag) {
+                rest = &rest[end_idx + close_tag.len()..];
+            }
+        } else if tag_name.eq_ignore_ascii_case("iframe") {
+            if !tag_raw.ends_with('/')
+                && let Some(end_idx) = find_ascii_ci(rest, "</iframe>")
             {
-                let inner = normalize_html_to_markdown(&rest[..end_a]);
-                let label = inner.trim();
+                rest = &rest[end_idx + 9..];
+            }
+            if let Some(src) = extract_attr(tag_raw, "src")
+                && (src.starts_with("http://") || src.starts_with("https://"))
+            {
+                out.push_str("\n[Video / Embed](");
+                out.push_str(&src);
+                out.push_str(")\n");
+            }
+        } else if tag_name.eq_ignore_ascii_case("video") {
+            let mut video_src = extract_attr(tag_raw, "src");
+            if !tag_raw.ends_with('/')
+                && let Some(end_idx) = find_ascii_ci(rest, "</video>")
+            {
+                let inner = &rest[..end_idx];
+                if video_src.is_none()
+                    && let Some(src_pos) = find_ascii_ci(inner, "<source")
+                {
+                    video_src = extract_attr(&inner[src_pos..], "src");
+                }
+                rest = &rest[end_idx + 8..];
+            }
+            if let Some(src) = video_src
+                && (src.starts_with("http://") || src.starts_with("https://"))
+            {
+                out.push_str("\n[Video](");
+                out.push_str(&src);
+                out.push_str(")\n");
+            }
+        } else if tag_name.eq_ignore_ascii_case("a") {
+            if let Some(href) = extract_attr(tag_raw, "href")
+                && let Some(end_a) = find_ascii_ci(rest, "</a>")
+            {
+                let raw_inner = &rest[..end_a];
+                let inner = normalize_html_inner(raw_inner, depth + 1);
+                let mut label = inner.trim().to_string();
+                if label.is_empty()
+                    && let Some(img_pos) = find_ascii_ci(raw_inner, "<img")
+                    && let Some(alt) = extract_attr(&raw_inner[img_pos..], "alt")
+                {
+                    let alt_trimmed = alt.trim();
+                    if !alt_trimmed.is_empty() && !alt_trimmed.eq_ignore_ascii_case("divider") {
+                        label = alt_trimmed.to_string();
+                    }
+                }
+                if label.is_empty() {
+                    label = href
+                        .trim_start_matches("https://")
+                        .trim_start_matches("http://")
+                        .split('/')
+                        .next()
+                        .unwrap_or(&href)
+                        .to_string();
+                }
                 if !label.is_empty() {
                     out.push('[');
-                    out.push_str(label);
+                    out.push_str(&label);
                     out.push_str("](");
                     out.push_str(&href);
-                    out.push(')');
-                } else {
-                    out.push_str(&href);
+                    out.push_str(") ");
                 }
                 rest = &rest[end_a + 4..];
             }
-        } else if tag_lower.starts_with("img") {
-            if let Some(alt) = extract_attr(tag_raw, "alt")
-                && !alt.trim().is_empty()
-                && !alt.eq_ignore_ascii_case("divider")
-            {
-                out.push_str(alt.trim());
-                out.push(' ');
-            }
         }
+        // Standalone <img>, <picture>, <source>, <details>, etc. are intentionally skipped
     }
     out.push_str(&decode_html_entities(rest));
     out
 }
 
 fn extract_attr(tag: &str, attr: &str) -> Option<String> {
-    let lower = tag.to_lowercase();
-    let needle = format!("{}=", attr);
-    let idx = lower.find(&needle)?;
-    let after = tag[idx + needle.len()..].trim_start();
-    let quote = after.chars().next()?;
-    if quote == '"' || quote == '\'' {
-        let end = after[1..].find(quote)?;
-        Some(after[1..1 + end].to_string())
-    } else {
-        let end = after.find(char::is_whitespace).unwrap_or(after.len());
-        Some(after[..end].to_string())
+    let needle = format!("{}=", attr.to_ascii_lowercase());
+    let mut search_from = 0;
+    while let Some(rel_idx) = find_ascii_ci(&tag[search_from..], &needle) {
+        let idx = search_from + rel_idx;
+        let boundary_ok = idx == 0
+            || tag.as_bytes()[idx - 1].is_ascii_whitespace()
+            || tag.as_bytes()[idx - 1] == b'<';
+        if boundary_ok {
+            let after = tag[idx + needle.len()..].trim_start();
+            let quote = after.chars().next()?;
+            if quote == '"' || quote == '\'' {
+                let end = after[1..].find(quote)?;
+                return Some(decode_html_entities(&after[1..1 + end]));
+            } else {
+                let end = after.find(char::is_whitespace).unwrap_or(after.len());
+                return Some(decode_html_entities(&after[..end]));
+            }
+        }
+        search_from = idx + needle.len();
     }
+    None
 }
 
 fn decode_html_entities(s: &str) -> String {
@@ -796,6 +1022,8 @@ fn decode_html_entities(s: &str) -> String {
         .replace("&gt;", ">")
         .replace("&quot;", "\"")
         .replace("&#39;", "'")
+        .replace("&#x27;", "'")
+        .replace("&apos;", "'")
         .replace("&nbsp;", " ")
 }
 
@@ -993,5 +1221,57 @@ fn format_downloads(n: u64) -> String {
         format!("{:.1}k", n as f64 / 1_000.0)
     } else {
         n.to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_layout_inline_job_utf8_safety() {
+        let samples = [
+            "🔥 **Hot** feature `code` 🎮",
+            "✨ Emoji before *single* asterisk and **bold** — dash",
+            "日本語テスト `インライン` **太字**",
+            "İstanbul İı **unclosed bold",
+            "`unclosed code with 🚀 emoji",
+        ];
+        for s in samples {
+            let job = layout_inline_job(s, BODY_FG);
+            assert!(!job.text.is_empty());
+        }
+    }
+
+    #[test]
+    fn test_normalize_html_media_and_unicode_safety() {
+        let html = r#"
+            <h2 align="center">🔥 Mod Showcase — İstanbul</h2>
+            <p><img src="https://example.com/banner.gif" alt="Banner"></p>
+            <p><a href="https://github.com/test"><img src="https://example.com/badge.gif" alt="GitHub"></a></p>
+            <video controls><source src="https://cdn.example.com/demo.mp4" type="video/mp4"></video>
+            <iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe>
+            <script>alert('xss')</script>
+            <style>.a { color: red; }</style>
+            <svg><circle cx="10" cy="10" r="5"/></svg>
+            <a href="https://example.com/broken
+        "#;
+        let md = normalize_html_to_markdown(html);
+        assert!(md.contains("## 🔥 Mod Showcase — İstanbul"));
+        assert!(md.contains("[GitHub](https://github.com/test)"));
+        assert!(md.contains("[Video](https://cdn.example.com/demo.mp4)"));
+        assert!(md.contains("[Video / Embed](https://www.youtube.com/embed/dQw4w9WgXcQ)"));
+        assert!(!md.contains("alert('xss')"));
+        assert!(!md.contains("color: red"));
+    }
+
+    #[test]
+    fn test_nested_image_links_and_standalone_images() {
+        let nested = "Check [![CurseForge](https://img.shields.io/cf.gif)](https://curseforge.com/mod) now!";
+        let out = simplify_nested_image_links(nested);
+        assert_eq!(out, "Check [CurseForge](https://curseforge.com/mod) now!");
+
+        let stripped = strip_standalone_markdown_images("Before ![demo](https://example.com/a.gif) After");
+        assert_eq!(stripped, "Before  After");
     }
 }

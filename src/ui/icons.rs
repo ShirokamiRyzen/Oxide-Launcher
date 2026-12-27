@@ -181,11 +181,11 @@ pub fn draw_mod_icon(
 fn draw_mod_placeholder(ui: &mut egui::Ui, size: f32) {
     let (rect, _) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
     let p = ui.painter();
-    p.rect_filled(rect, 6.0, Color32::from_rgb(24, 24, 27));
+    p.rect_filled(rect, 6.0, crate::ui::MUTED);
     p.rect_stroke(
         rect,
         6.0,
-        Stroke::new(1.0_f32, Color32::from_rgb(39, 39, 42)),
+        Stroke::new(1.0_f32, crate::ui::BORDER),
         egui::StrokeKind::Inside,
     );
 }

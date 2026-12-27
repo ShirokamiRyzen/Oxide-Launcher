@@ -47,7 +47,8 @@ pub fn draw_runtimes(app: &mut OxideApp, ui: &mut egui::Ui) {
                         draw_java_icon(ui, Some(rt.vendor), 26.0);
                         ui.add_space(2.0);
                         ui.vertical(|ui| {
-                            ui.horizontal(|ui| {
+                            ui.set_max_width((ui.available_width() - 185.0).max(160.0));
+                            ui.horizontal_wrapped(|ui| {
                                 ui.label(
                                     RichText::new(format!(
                                         "{} {}",
@@ -61,11 +62,14 @@ pub fn draw_runtimes(app: &mut OxideApp, ui: &mut egui::Ui) {
                                 badge(ui, "Managed");
                                 badge(ui, &rt.raw_version);
                             });
-                            ui.label(
-                                RichText::new(&exe_str)
-                                    .monospace()
-                                    .size(11.5)
-                                    .color(MUTED_FG),
+                            ui.add(
+                                egui::Label::new(
+                                    RichText::new(&exe_str)
+                                        .monospace()
+                                        .size(11.5)
+                                        .color(MUTED_FG),
+                                )
+                                .truncate(),
                             );
                         });
 
@@ -97,7 +101,8 @@ pub fn draw_runtimes(app: &mut OxideApp, ui: &mut egui::Ui) {
                         draw_java_icon(ui, None, 26.0);
                         ui.add_space(2.0);
                         ui.vertical(|ui| {
-                            ui.horizontal(|ui| {
+                            ui.set_max_width((ui.available_width() - 140.0).max(160.0));
+                            ui.horizontal_wrapped(|ui| {
                                 ui.label(
                                     RichText::new(format!("Java {}", sys.major_version))
                                         .strong()
@@ -106,11 +111,14 @@ pub fn draw_runtimes(app: &mut OxideApp, ui: &mut egui::Ui) {
                                 );
                                 badge(ui, "System");
                             });
-                            ui.label(
-                                RichText::new(&exe_str)
-                                    .monospace()
-                                    .size(11.5)
-                                    .color(MUTED_FG),
+                            ui.add(
+                                egui::Label::new(
+                                    RichText::new(&exe_str)
+                                        .monospace()
+                                        .size(11.5)
+                                        .color(MUTED_FG),
+                                )
+                                .truncate(),
                             );
                         });
 

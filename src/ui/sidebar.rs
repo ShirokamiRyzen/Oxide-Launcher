@@ -1,7 +1,10 @@
 use crate::app::{NavTab, OxideApp};
 use crate::models::AccountKind;
 use crate::ui::icons::{draw_account_avatar, draw_oxide_logo, paint_nav_icon};
-use crate::ui::{BG, BORDER, FG, HOVER, MUTED, MUTED_FG, SUCCESS, badge, lerp_color};
+use crate::ui::{
+    BORDER, BORDER_HOVER, FG, HOVER, MUTED, MUTED_FG, PRIMARY_BG, SIDEBAR_BG, SUCCESS, badge,
+    lerp_color,
+};
 use egui::{Color32, Margin, RichText, Sense, Stroke, Vec2};
 
 pub fn draw_sidebar(app: &mut OxideApp, ctx: &egui::Context) {
@@ -10,7 +13,7 @@ pub fn draw_sidebar(app: &mut OxideApp, ctx: &egui::Context) {
         .resizable(false)
         .frame(
             egui::Frame::new()
-                .fill(BG)
+                .fill(SIDEBAR_BG)
                 .inner_margin(Margin::same(14))
                 .stroke(Stroke::new(1.0_f32, BORDER)),
         )
@@ -43,7 +46,7 @@ pub fn draw_sidebar(app: &mut OxideApp, ctx: &egui::Context) {
             ui.add_space(spacer);
 
             let active_acc = app.config.active_account().cloned();
-            egui::Frame::new()
+            let card_resp = egui::Frame::new()
                 .fill(MUTED)
                 .corner_radius(6)
                 .stroke(Stroke::new(1.0_f32, BORDER))
@@ -69,11 +72,14 @@ pub fn draw_sidebar(app: &mut OxideApp, ctx: &egui::Context) {
                             draw_account_avatar(ui, &acc, head, 26.0);
                             ui.vertical(|ui| {
                                 ui.spacing_mut().item_spacing.y = 1.0;
-                                ui.label(
-                                    RichText::new(&acc.username)
-                                        .strong()
-                                        .size(12.5)
-                                        .color(FG),
+                                ui.add(
+                                    egui::Label::new(
+                                        RichText::new(&acc.username)
+                                            .strong()
+                                            .size(12.5)
+                                            .color(FG),
+                                    )
+                                    .truncate(),
                                 );
                                 ui.label(RichText::new(provider).size(11.0).color(MUTED_FG));
                             });
@@ -82,7 +88,20 @@ pub fn draw_sidebar(app: &mut OxideApp, ctx: &egui::Context) {
                         ui.label(RichText::new("No account").strong().size(12.5).color(FG));
                         ui.label(RichText::new("Add in Accounts").size(11.0).color(MUTED_FG));
                     }
-                });
+                })
+                .response
+                .interact(Sense::click());
+            if card_resp.hovered() {
+                ui.painter().rect_stroke(
+                    card_resp.rect,
+                    6.0,
+                    Stroke::new(1.0_f32, BORDER_HOVER),
+                    egui::StrokeKind::Inside,
+                );
+            }
+            if card_resp.clicked() {
+                app.active_tab = NavTab::Accounts;
+            }
         });
 }
 
@@ -131,7 +150,7 @@ fn nav_item(
             egui::pos2(rect.min.x + 5.0, rect.center().y),
             Vec2::new(2.5, bar_h),
         );
-        p.rect_filled(bar_rect, 1.5, lerp_color(Color32::TRANSPARENT, FG, sel_t));
+        p.rect_filled(bar_rect, 1.5, lerp_color(Color32::TRANSPARENT, PRIMARY_BG, sel_t));
     }
 
     let icon_rect = egui::Rect::from_center_size(
