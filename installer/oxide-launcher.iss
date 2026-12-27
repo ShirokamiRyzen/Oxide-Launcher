@@ -38,9 +38,9 @@ Source: "..\target\release\oxide-launcher.exe"; DestDir: "{app}"; Flags: ignorev
 Source: "..\assets\icons\oxide.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\Oxide Launcher"; Filename: "{app}\oxide-launcher.exe"; IconFilename: "{app}\oxide.ico"
-Name: "{group}\Uninstall Oxide Launcher"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\Oxide Launcher"; Filename: "{app}\oxide-launcher.exe"; IconFilename: "{app}\oxide.ico"; Tasks: desktopicon
+Name: "{group}\Oxide Launcher"; Filename: "{app}\oxide-launcher.exe"; IconFilename: "{app}\oxide.ico"; Check: not IsUpgrade
+Name: "{group}\Uninstall Oxide Launcher"; Filename: "{uninstallexe}"; Check: not IsUpgrade
+Name: "{autodesktop}\Oxide Launcher"; Filename: "{app}\oxide-launcher.exe"; IconFilename: "{app}\oxide.ico"; Tasks: desktopicon; Check: not IsUpgrade
 
 [Run]
 Filename: "{app}\oxide-launcher.exe"; Description: "{cm:LaunchProgram,Oxide Launcher}"; Flags: nowait postinstall skipifsilent
