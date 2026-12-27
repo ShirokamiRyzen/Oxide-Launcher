@@ -1,0 +1,997 @@
+use crate::app::{ConfirmAction, InstanceSubTab, ModDetailTab, OxideApp};
+use crate::models::{
+    ContentType, Instance, LoaderType, ModrinthCategory, ModrinthProjectDetail, ModrinthSort,
+    ModrinthVersion,
+};
+use crate::mods::toggle_mod_enabled;
+use crate::ui::icons::draw_mod_icon;
+use crate::ui::instances::build_unified_version_options;
+use crate::ui::{
+    BORDER, DESTRUCTIVE, FG, MUTED, MUTED_FG, SUCCESS, WIN_ACCENT, badge, card_frame,
+    destructive_button, modal_backdrop_and_offset, outline_button, primary_button,
+    secondary_button, segmented_tabs,
+};
+use egui::{Color32, FontId, RichText, ScrollArea, Stroke, TextFormat, text::LayoutJob};
+
+pub fn draw_content_tab(
+    app: &mut OxideApp,
+    ui: &mut egui::Ui,
+    instance: &Instance,
+    kind: ContentType,
+) {
+    let items = app.installed_list(kind).to_vec();
+    let can_check_updates = kind != ContentType::Mod || instance.loader != LoaderType::Vanilla;
+
+    ui.horizontal(|ui| {
+        if ui.add(outline_button("Refresh")).clicked() {
+            app.scan_instance_content(&instance.id, kind);
+        }
+        if can_check_updates && !items.is_empty() && ui.add(secondary_button("Check Updates")).clicked() {
+            app.check_instance_content_updates(instance, kind);
+        }
+        if kind == ContentType::Mod && instance.loader != LoaderType::Vanilla {
+            let fps_busy = app.installing_keys.contains("fps_pack");
+            ui.add_enabled_ui(!fps_busy, |ui| {
+                if ui
+                    .add(outline_button(if fps_busy {
+                        "Installing FPS Pack..."
+                    } else {
+                        "Install FPS Pack"
+                    }))
+                    .clicked()
+                {
+                    app.install_fps_pack_for_instance(instance);
+                }
+            });
+            if fps_busy {
+                ui.spinner();
+            }
+        }
+        if ui.add(outline_button(&format!("+ Browse {}", kind.label()))).clicked() {
+            app.browse_content_type = kind;
+            app.mod_search_results.clear();
+            app.mod_browse_loaded_for = None;
+            app.mod_search_page = 0;
+            app.selected_mod_detail = None;
+            app.instance_sub_tab = InstanceSubTab::Browse;
+        }
+
+        let updatable_count = items.iter().filter(|m| m.update_available.is_some()).count();
+        if updatable_count > 0
+            && ui
+                .add(primary_button(&format!("Update All ({})", updatable_count)))
+                .clicked()
+        {
+            app.update_all_content(instance, kind);
+        }
+
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if ui.add(outline_button("Open Folder")).clicked() {
+                let dir = app.config.instance_content_dir(&instance.id, kind);
+                let _ = std::fs::create_dir_all(&dir);
+                let _ = open::that(dir);
+            }
+        });
+    });
+
+    ui.add_space(8.0);
+
+    if items.is_empty() {
+        card_frame().show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.label(
+                RichText::new(format!(
+                    "No {} installed. Use the Browse tab to add {} from Modrinth.",
+                    kind.label().to_lowercase(),
+                    kind.label().to_lowercase()
+                ))
+                .color(MUTED_FG),
+            );
+        });
+        return;
+    }
+
+    let mut need_rescan = false;
+    let mut single_update = None;
+
+    ScrollArea::vertical().show(ui, |ui| {
+        for m in &items {
+            card_frame().show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.horizontal(|ui| {
+                    let mut enabled = m.enabled;
+                    if ui.checkbox(&mut enabled, "").changed() {
+                        let _ = toggle_mod_enabled(m);
+                        need_rescan = true;
+                    }
+
+                    ui.vertical(|ui| {
+                        let title_color = if m.enabled { FG } else { MUTED_FG };
+                        ui.label(RichText::new(&m.name).strong().color(title_color));
+                        ui.label(RichText::new(&m.filename).size(11.5).color(MUTED_FG));
+                    });
+
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.add(destructive_button("Remove")).clicked() {
+                            app.confirm_action = Some(ConfirmAction::RemoveMod {
+                                instance_id: instance.id.clone(),
+                                content_type: kind,
+                                mod_item: m.clone(),
+                            });
+                        }
+                        if let Some(upd) = &m.update_available
+                            && ui
+                                .add(secondary_button(&format!(
+                                    "Update -> {}",
+                                    upd.version_number
+                                )))
+                                .clicked()
+                        {
+                            single_update = Some((m.clone(), upd.clone()));
+                        }
+                    });
+                });
+            });
+            ui.add_space(4.0);
+        }
+    });
+
+    if need_rescan {
+        app.scan_instance_content(&instance.id, kind);
+    }
+    if let Some((old_mod, new_ver)) = single_update {
+        app.update_single_content(instance, kind, old_mod, new_ver);
+    }
+}
+
+pub fn draw_browse_tab(app: &mut OxideApp, ui: &mut egui::Ui, instance: &Instance) {
+    if app.mod_detail_loading {
+        ui.horizontal(|ui| {
+            if ui.add(outline_button("<- Back")).clicked() {
+                app.mod_detail_loading = false;
+                app.selected_mod_detail = None;
+            }
+            ui.spinner();
+            ui.label(RichText::new("Loading details...").color(MUTED_FG));
+        });
+        return;
+    }
+
+    if let Some((detail, versions)) = app.selected_mod_detail.clone() {
+        draw_mod_detail_view(app, ui, instance, &detail, &versions);
+        return;
+    }
+
+    let prev_kind = app.browse_content_type;
+    let mut trigger_search = false;
+    ui.horizontal(|ui| {
+        if segmented_tabs(
+            ui,
+            &mut app.browse_content_type,
+            &[
+                (ContentType::Mod, "Mods"),
+                (ContentType::ResourcePack, "Resource Packs"),
+                (ContentType::ShaderPack, "Shader Packs"),
+            ],
+        ) && app.browse_content_type != prev_kind
+        {
+            app.mod_search_page = 0;
+            app.mod_search_results.clear();
+            app.mod_browse_loaded_for = None;
+            trigger_search = true;
+        }
+    });
+    ui.add_space(8.0);
+
+    let kind = app.browse_content_type;
+    if kind == ContentType::Mod && instance.loader == LoaderType::Vanilla {
+        card_frame().show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.label(
+                RichText::new("Vanilla instances do not support mods. Switch to Resource Packs or Shader Packs above, or create a Fabric/Forge/NeoForge instance.")
+                    .color(MUTED_FG),
+            );
+        });
+        return;
+    }
+
+    // Toolbar: Search + Sort + Category (mods only)
+    ui.horizontal(|ui| {
+        let resp = ui.add(
+            egui::TextEdit::singleline(&mut app.mod_search_query)
+                .desired_width(220.0)
+                .hint_text(format!("Search {} on Modrinth...", kind.label())),
+        );
+        let enter_pressed = resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+        if ui.add(primary_button("Search")).clicked() || enter_pressed {
+            app.mod_search_page = 0;
+            trigger_search = true;
+        }
+
+        egui::ComboBox::from_id_salt("mod_sort_combo")
+            .selected_text(app.mod_search_sort.label())
+            .width(140.0)
+            .show_ui(ui, |ui| {
+                for sort in ModrinthSort::ALL {
+                    if ui
+                        .selectable_value(&mut app.mod_search_sort, sort, sort.label())
+                        .changed()
+                    {
+                        app.mod_search_page = 0;
+                        trigger_search = true;
+                    }
+                }
+            });
+
+        if kind == ContentType::Mod {
+            egui::ComboBox::from_id_salt("mod_cat_combo")
+                .selected_text(app.mod_search_category.label())
+                .width(130.0)
+                .show_ui(ui, |ui| {
+                    for cat in ModrinthCategory::ALL {
+                        if ui
+                            .selectable_value(&mut app.mod_search_category, cat, cat.label())
+                            .changed()
+                        {
+                            app.mod_search_page = 0;
+                            trigger_search = true;
+                        }
+                    }
+                });
+        }
+
+        if app.mod_search_loading {
+            ui.spinner();
+        }
+    });
+
+    ui.add_space(8.0);
+
+    let mut install_pid: Option<String> = None;
+    let mut open_detail_pid: Option<String> = None;
+
+    let total_pages = (app.mod_search_total.max(1) as f64 / 20.0).ceil() as u32;
+
+    ScrollArea::vertical()
+        .max_height(ui.available_height() - 40.0)
+        .show(ui, |ui| {
+            if app.mod_search_results.is_empty() && !app.mod_search_loading {
+                card_frame().show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.label(
+                        RichText::new(format!(
+                            "No compatible mods found for {} {} matching your filter.",
+                            instance.mc_version,
+                            instance.loader.display_name()
+                        ))
+                        .color(MUTED_FG),
+                    );
+                });
+            }
+
+            for hit in &app.mod_search_results {
+                let icon_bytes = app.mod_icons.get(&hit.project_id).map(|v| v.as_slice());
+                card_frame().show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.horizontal(|ui| {
+                        draw_mod_icon(ui, &hit.project_id, icon_bytes, 40.0);
+                        ui.add_space(4.0);
+                        ui.vertical(|ui| {
+                            ui.set_max_width((ui.available_width() - 165.0).max(160.0));
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new(&hit.title).strong().size(14.0).color(FG));
+                                if !hit.author.is_empty() {
+                                    ui.label(
+                                        RichText::new(format!("by {}", hit.author))
+                                            .size(11.5)
+                                            .color(MUTED_FG),
+                                    );
+                                }
+                                badge(ui, &format!("{} dl", format_downloads(hit.downloads)));
+                                for cat in hit.categories.iter().take(2) {
+                                    badge(ui, cat);
+                                }
+                            });
+                            ui.label(
+                                RichText::new(&hit.description)
+                                    .size(12.0)
+                                    .color(MUTED_FG),
+                            );
+                        });
+
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            let is_installing = app.installing_keys.contains(&hit.project_id);
+                            if is_installing {
+                                ui.spinner();
+                                ui.label(RichText::new("Installing...").size(12.0).color(MUTED_FG));
+                            } else if ui.add(secondary_button("Install")).clicked() {
+                                install_pid = Some(hit.project_id.clone());
+                            }
+                            if ui.add(outline_button("Details")).clicked() {
+                                open_detail_pid = Some(hit.project_id.clone());
+                            }
+                        });
+                    });
+                });
+                ui.add_space(6.0);
+            }
+        });
+
+    ui.add_space(4.0);
+    ui.horizontal(|ui| {
+        let can_prev = app.mod_search_page > 0 && !app.mod_search_loading;
+        let can_next =
+            app.mod_search_page + 1 < total_pages && !app.mod_search_loading;
+        ui.add_enabled_ui(can_prev, |ui| {
+            if ui.add(outline_button("<- Prev")).clicked() {
+                app.mod_search_page -= 1;
+                trigger_search = true;
+            }
+        });
+        ui.label(
+            RichText::new(format!(
+                "Page {} / {} ({} {})",
+                app.mod_search_page + 1,
+                total_pages.max(1),
+                app.mod_search_total,
+                kind.label().to_lowercase()
+            ))
+            .size(12.0)
+            .color(MUTED_FG),
+        );
+        ui.add_enabled_ui(can_next, |ui| {
+            if ui.add(outline_button("Next ->")).clicked() {
+                app.mod_search_page += 1;
+                trigger_search = true;
+            }
+        });
+    });
+
+    if trigger_search {
+        app.search_modrinth(instance);
+    }
+    if let Some(pid) = open_detail_pid {
+        app.open_mod_detail(instance, pid);
+    }
+    if let Some(pid) = install_pid {
+        app.install_modrinth_mod(instance, kind, pid);
+    }
+}
+
+fn draw_mod_detail_view(
+    app: &mut OxideApp,
+    ui: &mut egui::Ui,
+    instance: &Instance,
+    detail: &ModrinthProjectDetail,
+    versions: &[ModrinthVersion],
+) {
+    let kind = app.browse_content_type;
+    let mut go_back = false;
+    let mut install_latest: Option<ModrinthVersion> = None;
+
+    ui.horizontal(|ui| {
+        if ui.add(outline_button("<- Back")).clicked() {
+            go_back = true;
+        }
+        let icon_bytes = app.mod_icons.get(&detail.id).map(|v| v.as_slice());
+        draw_mod_icon(ui, &detail.id, icon_bytes, 40.0);
+        ui.vertical(|ui| {
+            ui.horizontal(|ui| {
+                ui.heading(RichText::new(&detail.title).size(18.0).strong().color(FG));
+                badge(ui, &format!("{} dl", format_downloads(detail.downloads)));
+                badge(ui, &format!("{} followers", format_downloads(detail.followers)));
+                if let Some(lic) = &detail.license {
+                    badge(ui, &lic.id);
+                }
+            });
+            ui.label(RichText::new(&detail.description).size(12.0).color(MUTED_FG));
+        });
+
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if let Some(latest) = versions.first().cloned() {
+                let busy = app.installing_keys.contains(&latest.id);
+                if busy {
+                    ui.spinner();
+                    ui.label(RichText::new("Installing...").size(12.0).color(MUTED_FG));
+                } else if ui.add(primary_button("Install Latest")).clicked() {
+                    install_latest = Some(latest);
+                }
+            }
+            if ui.add(outline_button("Modrinth Page")).clicked() {
+                let _ = open::that(format!(
+                    "https://modrinth.com/{}/{}",
+                    kind.project_type(),
+                    detail.slug
+                ));
+            }
+        });
+    });
+
+    if go_back {
+        app.selected_mod_detail = None;
+        return;
+    }
+    if let Some(latest) = install_latest {
+        app.install_modrinth_version(instance, kind, latest);
+    }
+
+    ui.add_space(8.0);
+    ui.horizontal(|ui| {
+        segmented_tabs(
+            ui,
+            &mut app.mod_detail_tab,
+            &[
+                (ModDetailTab::Overview, "Overview"),
+                (ModDetailTab::Versions, "Versions"),
+            ],
+        );
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if let Some(url) = &detail.source_url
+                && !url.is_empty()
+                && ui.add(outline_button("Source")).clicked()
+            {
+                let _ = open::that(url);
+            }
+            if let Some(url) = &detail.wiki_url
+                && !url.is_empty()
+                && ui.add(outline_button("Wiki")).clicked()
+            {
+                let _ = open::that(url);
+            }
+            if let Some(url) = &detail.issues_url
+                && !url.is_empty()
+                && ui.add(outline_button("Issues")).clicked()
+            {
+                let _ = open::that(url);
+            }
+        });
+    });
+    ui.add_space(8.0);
+
+    match app.mod_detail_tab {
+        ModDetailTab::Overview => {
+            card_frame().show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ScrollArea::vertical().show(ui, |ui| {
+                    if !detail.categories.is_empty() {
+                        ui.horizontal_wrapped(|ui| {
+                            for c in &detail.categories {
+                                badge(ui, c);
+                            }
+                        });
+                        ui.add_space(8.0);
+                    }
+                    render_clean_markdown(ui, &detail.body);
+                });
+            });
+        }
+        ModDetailTab::Versions => {
+            if versions.is_empty() {
+                card_frame().show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.label(
+                        RichText::new(format!(
+                            "No compatible versions for {} · {}.",
+                            instance.mc_version,
+                            instance.loader.display_name()
+                        ))
+                        .color(MUTED_FG),
+                    );
+                });
+                return;
+            }
+
+            let mut install_ver: Option<ModrinthVersion> = None;
+            ScrollArea::vertical().show(ui, |ui| {
+                for v in versions {
+                    card_frame().show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        ui.horizontal(|ui| {
+                            ui.vertical(|ui| {
+                                ui.horizontal(|ui| {
+                                    ui.label(
+                                        RichText::new(&v.name)
+                                            .strong()
+                                            .size(13.5)
+                                            .color(FG),
+                                    );
+                                    badge(ui, &v.version_number);
+                                    for l in &v.loaders {
+                                        badge(ui, l);
+                                    }
+                                });
+                                ui.label(
+                                    RichText::new(format!(
+                                        "MC: {}",
+                                        v.game_versions.join(", ")
+                                    ))
+                                    .size(11.5)
+                                    .color(MUTED_FG),
+                                );
+                            });
+
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    let busy = app.installing_keys.contains(&v.id);
+                                    if busy {
+                                        ui.spinner();
+                                        ui.label(
+                                            RichText::new("Installing...")
+                                                .size(12.0)
+                                                .color(MUTED_FG),
+                                        );
+                                    } else if ui.add(secondary_button("Install")).clicked() {
+                                        install_ver = Some(v.clone());
+                                    }
+                                },
+                            );
+                        });
+                    });
+                    ui.add_space(6.0);
+                }
+            });
+
+            if let Some(ver) = install_ver {
+                app.install_modrinth_version(instance, kind, ver);
+            }
+        }
+    }
+}
+
+fn render_clean_markdown(ui: &mut egui::Ui, body: &str) {
+    let normalized = normalize_html_to_markdown(body);
+    let mut in_code_block = false;
+
+    for line in normalized.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with("```") {
+            in_code_block = !in_code_block;
+            ui.add_space(4.0);
+            continue;
+        }
+        if in_code_block {
+            ui.label(
+                RichText::new(line)
+                    .monospace()
+                    .size(12.0)
+                    .color(Color32::from_rgb(212, 212, 216)),
+            );
+            continue;
+        }
+        if trimmed.is_empty() {
+            ui.add_space(5.0);
+            continue;
+        }
+        if trimmed == "---" || trimmed == "***" || trimmed == "___" {
+            ui.add_space(4.0);
+            ui.separator();
+            ui.add_space(4.0);
+            continue;
+        }
+        // Skip standalone markdown image badges/dividers
+        if trimmed.starts_with("![") && trimmed.ends_with(')') && !trimmed.contains("](") {
+            continue;
+        }
+        if trimmed.starts_with("![") && trimmed.contains("](") && trimmed.ends_with(')') {
+            let after_alt = trimmed.find("](").unwrap_or(0);
+            let rest = &trimmed[after_alt + 2..trimmed.len() - 1];
+            if !rest.contains("](") {
+                continue;
+            }
+        }
+
+        if let Some(h) = trimmed.strip_prefix("#### ") {
+            ui.add_space(4.0);
+            ui.label(RichText::new(strip_inline_markers(h)).strong().size(13.5).color(FG));
+        } else if let Some(h) = trimmed.strip_prefix("### ") {
+            ui.add_space(5.0);
+            ui.label(RichText::new(strip_inline_markers(h)).strong().size(14.5).color(FG));
+        } else if let Some(h) = trimmed.strip_prefix("## ") {
+            ui.add_space(7.0);
+            ui.label(RichText::new(strip_inline_markers(h)).strong().size(16.0).color(FG));
+        } else if let Some(h) = trimmed.strip_prefix("# ") {
+            ui.add_space(9.0);
+            ui.label(RichText::new(strip_inline_markers(h)).strong().size(18.0).color(FG));
+        } else if let Some(q) = trimmed.strip_prefix("> ") {
+            egui::Frame::new()
+                .fill(MUTED)
+                .inner_margin(egui::Margin::symmetric(10, 5))
+                .stroke(Stroke::new(1.0_f32, BORDER))
+                .corner_radius(4)
+                .show(ui, |ui| {
+                    render_inline_rich(ui, q, MUTED_FG);
+                });
+        } else if let Some(item) = trimmed
+            .strip_prefix("- ")
+            .or_else(|| trimmed.strip_prefix("* "))
+            .or_else(|| trimmed.strip_prefix("+ "))
+        {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new("•").size(12.5).color(WIN_ACCENT));
+                render_inline_rich(ui, item, MUTED_FG);
+            });
+        } else {
+            render_inline_rich(ui, trimmed, MUTED_FG);
+        }
+    }
+}
+
+fn strip_inline_markers(s: &str) -> String {
+    s.replace("**", "").replace("__", "").replace('`', "")
+}
+
+fn render_inline_rich(ui: &mut egui::Ui, line: &str, base_color: Color32) {
+    // Extract clickable links `[text](url)` if present on the line
+    if line.contains("](") {
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = 3.0;
+            let mut rest = line;
+            while let Some(open_b) = rest.find('[') {
+                // Skip markdown images `![alt](url)`
+                let is_img = open_b > 0 && rest.as_bytes()[open_b - 1] == b'!';
+                if let Some(mid) = rest[open_b..].find("](")
+                    && let Some(close_p) = rest[open_b + mid + 2..].find(')')
+                {
+                    let prefix_end = if is_img { open_b - 1 } else { open_b };
+                    let prefix = &rest[..prefix_end];
+                    if !prefix.is_empty() {
+                        ui.label(layout_inline_job(prefix, base_color));
+                    }
+                    let label = &rest[open_b + 1..open_b + mid];
+                    let url = &rest[open_b + mid + 2..open_b + mid + 2 + close_p];
+                    if !is_img && !label.is_empty() {
+                        if ui
+                            .link(RichText::new(strip_inline_markers(label)).size(12.5).color(WIN_ACCENT))
+                            .clicked()
+                        {
+                            let _ = open::that(url);
+                        }
+                    }
+                    rest = &rest[open_b + mid + 2 + close_p + 1..];
+                    continue;
+                }
+                break;
+            }
+            if !rest.is_empty() {
+                ui.label(layout_inline_job(rest, base_color));
+            }
+        });
+    } else {
+        ui.label(layout_inline_job(line, base_color));
+    }
+}
+
+fn layout_inline_job(text: &str, base_color: Color32) -> LayoutJob {
+    let mut job = LayoutJob::default();
+    let normal = TextFormat {
+        font_id: FontId::proportional(12.5),
+        color: base_color,
+        ..Default::default()
+    };
+    let bold_fmt = TextFormat {
+        font_id: FontId::proportional(12.5),
+        color: FG,
+        ..Default::default()
+    };
+    let code_fmt = TextFormat {
+        font_id: FontId::monospace(11.5),
+        color: FG,
+        background: MUTED,
+        ..Default::default()
+    };
+
+    let mut i = 0;
+    let bytes = text.as_bytes();
+    while i < bytes.len() {
+        if text[i..].starts_with("**")
+            && let Some(end) = text[i + 2..].find("**")
+        {
+            job.append(&text[i + 2..i + 2 + end], 0.0, bold_fmt.clone());
+            i += 4 + end;
+            continue;
+        }
+        if bytes[i] == b'`'
+            && let Some(end) = text[i + 1..].find('`')
+        {
+            job.append(&text[i + 1..i + 1 + end], 0.0, code_fmt.clone());
+            i += 2 + end;
+            continue;
+        }
+        let next = text[i + 1..]
+            .find(['*', '`'])
+            .map(|p| i + 1 + p)
+            .unwrap_or(bytes.len());
+        job.append(&text[i..next], 0.0, normal.clone());
+        i = next;
+    }
+    job
+}
+
+fn normalize_html_to_markdown(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    let mut rest = input;
+
+    while let Some(lt) = rest.find('<') {
+        out.push_str(&decode_html_entities(&rest[..lt]));
+        let after_lt = &rest[lt + 1..];
+        let Some(gt) = after_lt.find('>') else {
+            out.push('<');
+            rest = after_lt;
+            continue;
+        };
+        let tag_raw = after_lt[..gt].trim();
+        let tag_lower = tag_raw.to_lowercase();
+        rest = &after_lt[gt + 1..];
+
+        if tag_lower.starts_with("br") || tag_lower == "p" || tag_lower.starts_with("p ") || tag_lower == "/p" {
+            out.push('\n');
+        } else if tag_lower.starts_with("hr") {
+            out.push_str("\n---\n");
+        } else if tag_lower == "h1" {
+            out.push_str("\n# ");
+        } else if tag_lower == "h2" {
+            out.push_str("\n## ");
+        } else if tag_lower == "h3" {
+            out.push_str("\n### ");
+        } else if tag_lower == "/h1" || tag_lower == "/h2" || tag_lower == "/h3" {
+            out.push('\n');
+        } else if tag_lower == "li" || tag_lower.starts_with("li ") {
+            out.push_str("\n- ");
+        } else if tag_lower == "/li" {
+            out.push('\n');
+        } else if tag_lower == "b" || tag_lower == "strong" || tag_lower == "/b" || tag_lower == "/strong" {
+            out.push_str("**");
+        } else if tag_lower == "code" || tag_lower == "/code" {
+            out.push('`');
+        } else if tag_lower.starts_with("a ") {
+            if let Some(href) = extract_attr(tag_raw, "href")
+                && let Some(end_a) = rest.to_lowercase().find("</a>")
+            {
+                let inner = normalize_html_to_markdown(&rest[..end_a]);
+                let label = inner.trim();
+                if !label.is_empty() {
+                    out.push('[');
+                    out.push_str(label);
+                    out.push_str("](");
+                    out.push_str(&href);
+                    out.push(')');
+                } else {
+                    out.push_str(&href);
+                }
+                rest = &rest[end_a + 4..];
+            }
+        } else if tag_lower.starts_with("img") {
+            if let Some(alt) = extract_attr(tag_raw, "alt")
+                && !alt.trim().is_empty()
+                && !alt.eq_ignore_ascii_case("divider")
+            {
+                out.push_str(alt.trim());
+                out.push(' ');
+            }
+        }
+    }
+    out.push_str(&decode_html_entities(rest));
+    out
+}
+
+fn extract_attr(tag: &str, attr: &str) -> Option<String> {
+    let lower = tag.to_lowercase();
+    let needle = format!("{}=", attr);
+    let idx = lower.find(&needle)?;
+    let after = tag[idx + needle.len()..].trim_start();
+    let quote = after.chars().next()?;
+    if quote == '"' || quote == '\'' {
+        let end = after[1..].find(quote)?;
+        Some(after[1..1 + end].to_string())
+    } else {
+        let end = after.find(char::is_whitespace).unwrap_or(after.len());
+        Some(after[..end].to_string())
+    }
+}
+
+fn decode_html_entities(s: &str) -> String {
+    s.replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&nbsp;", " ")
+}
+
+pub fn draw_migrate_modal(app: &mut OxideApp, ctx: &egui::Context) {
+    let (t, y_offset) = modal_backdrop_and_offset(ctx, "migrate_modal", app.migrate_modal.open);
+    if !app.migrate_modal.open {
+        return;
+    }
+
+    let mut open = true;
+    egui::Window::new("Copy & Update Mods to New MC Version")
+        .open(&mut open)
+        .collapsible(false)
+        .resizable(false)
+        .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, y_offset))
+        .order(egui::Order::Foreground)
+        .default_width(480.0)
+        .show(ctx, |ui| {
+            ui.multiply_opacity(t);
+            if let Some(report) = &app.migrate_modal.report {
+                ui.label(
+                    RichText::new(format!(
+                        "Created '{}' ({} · {})",
+                        report.new_instance_name,
+                        report.target_mc_version,
+                        report.target_loader.display_name()
+                    ))
+                    .strong()
+                    .color(SUCCESS),
+                );
+                ui.add_space(8.0);
+
+                ui.label(
+                    RichText::new(format!("Updated ({})", report.updated.len()))
+                        .strong()
+                        .color(FG),
+                );
+                ScrollArea::vertical()
+                    .max_height(140.0)
+                    .id_salt("mig_upd")
+                    .show(ui, |ui| {
+                        for u in &report.updated {
+                            ui.label(
+                                RichText::new(format!("+ {} ({})", u.new_filename, u.version_number))
+                                    .size(12.0)
+                                    .color(SUCCESS),
+                            );
+                        }
+                        for d in &report.dependencies_added {
+                            ui.label(
+                                RichText::new(format!("+ {} (dependency)", d))
+                                    .size(12.0)
+                                    .color(MUTED_FG),
+                            );
+                        }
+                    });
+
+                if !report.skipped.is_empty() {
+                    ui.add_space(8.0);
+                    ui.label(
+                        RichText::new(format!("Skipped ({})", report.skipped.len()))
+                            .strong()
+                            .color(DESTRUCTIVE),
+                    );
+                    ScrollArea::vertical()
+                        .max_height(120.0)
+                        .id_salt("mig_skip")
+                        .show(ui, |ui| {
+                            for s in &report.skipped {
+                                ui.label(
+                                    RichText::new(format!("- {} ({})", s.filename, s.reason))
+                                        .size(12.0)
+                                        .color(DESTRUCTIVE),
+                                );
+                            }
+                        });
+                }
+
+                ui.add_space(12.0);
+                if ui.add(primary_button("Done")).clicked() {
+                    app.migrate_modal.open = false;
+                    app.migrate_modal.report = None;
+                }
+                return;
+            }
+
+            ui.label(RichText::new("Target Version").size(12.0).color(MUTED_FG));
+            ui.add(
+                egui::TextEdit::singleline(&mut app.migrate_modal.version_filter)
+                    .desired_width(f32::INFINITY)
+                    .hint_text("Filter e.g. 1.21.4 fabric..."),
+            );
+
+            ui.add_space(6.0);
+            let options = build_unified_version_options(
+                &app.mc_versions,
+                false,
+                false,
+                &app.migrate_modal.version_filter,
+            );
+            let selected_label = format!(
+                "{} · {}",
+                app.migrate_modal.target_mc_version,
+                app.migrate_modal.target_loader.display_name()
+            );
+
+            let mut selection_changed = false;
+            egui::ComboBox::from_id_salt("mig_unified_combo")
+                .selected_text(selected_label)
+                .width(ui.available_width())
+                .height(320.0)
+                .show_ui(ui, |ui| {
+                    for (mc_ver, loader, label) in &options {
+                        let is_selected = app.migrate_modal.target_mc_version == *mc_ver
+                            && app.migrate_modal.target_loader == *loader;
+                        if ui.selectable_label(is_selected, label).clicked() && !is_selected {
+                            app.migrate_modal.target_mc_version = mc_ver.clone();
+                            app.migrate_modal.target_loader = *loader;
+                            selection_changed = true;
+                        }
+                    }
+                });
+            if selection_changed {
+                app.fetch_loader_versions_for_migrate();
+            }
+
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                if app.migrate_modal.loading_versions {
+                    ui.spinner();
+                    ui.label(
+                        RichText::new("Resolving latest loader...")
+                            .size(12.0)
+                            .color(MUTED_FG),
+                    );
+                } else if let Some(lv) = &app.migrate_modal.target_loader_version {
+                    ui.label(
+                        RichText::new(format!("Loader: {}", lv))
+                            .size(12.0)
+                            .color(MUTED_FG),
+                    );
+                }
+            });
+
+            ui.add_space(8.0);
+            ui.checkbox(
+                &mut app.migrate_modal.copy_options_txt,
+                "Copy options.txt & servers.dat",
+            );
+
+            ui.add_space(10.0);
+            egui::Frame::new()
+                .fill(MUTED)
+                .corner_radius(6)
+                .stroke(Stroke::new(1.0_f32, BORDER))
+                .inner_margin(egui::Margin::same(10))
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.label(
+                        RichText::new("Modrinth-matched mods will be updated automatically. Incompatible mods are skipped.")
+                            .size(11.5)
+                            .color(MUTED_FG),
+                    );
+                });
+
+            ui.add_space(12.0);
+            ui.horizontal(|ui| {
+                let ready = !app.migrate_modal.target_mc_version.is_empty()
+                    && app.migrate_modal.target_loader_version.is_some()
+                    && !app.migrate_modal.loading_versions
+                    && !app.migrate_modal.running;
+
+                ui.add_enabled_ui(ready, |ui| {
+                    if ui.add(primary_button("Copy & Update")).clicked() {
+                        app.start_migration();
+                    }
+                });
+                if app.migrate_modal.running {
+                    ui.spinner();
+                    ui.label(RichText::new("Migrating...").color(MUTED_FG));
+                }
+            });
+        });
+
+    if !open {
+        app.migrate_modal.open = false;
+        app.migrate_modal.report = None;
+    }
+}
+
+fn format_downloads(n: u64) -> String {
+    if n >= 1_000_000 {
+        format!("{:.1}M", n as f64 / 1_000_000.0)
+    } else if n >= 1_000 {
+        format!("{:.1}k", n as f64 / 1_000.0)
+    } else {
+        n.to_string()
+    }
+}

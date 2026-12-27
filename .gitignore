@@ -1,0 +1,9 @@
+/target
+*.pdb
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+oxide-data/
+oxide-config.json
