@@ -266,123 +266,30 @@ fn draw_microsoft_squares(ui: &mut egui::Ui, size: f32) {
     );
 }
 
-/// Clean 15px stroke icons for sidebar navigation painted directly onto a `Painter`.
-pub fn paint_nav_icon(p: &egui::Painter, rect: Rect, tab: NavTab, color: Color32) {
+fn paint_phosphor(p: &egui::Painter, rect: Rect, glyph: &str, color: Color32) {
     let size = rect.width().min(rect.height());
-    let s = Stroke::new(1.4_f32, color);
-    let c = rect.center();
+    let galley = p.layout_no_wrap(glyph.to_string(), egui::FontId::proportional(size), color);
+    p.galley(
+        pos2(
+            rect.center().x - galley.size().x * 0.5,
+            rect.center().y - galley.size().y * 0.5,
+        ),
+        galley,
+        color,
+    );
+}
 
-    match tab {
-        NavTab::Instances => {
-            let r = size * 0.40;
-            let dx = r * 0.866;
-            let dy = r * 0.5;
-            let top = pos2(c.x, c.y - r);
-            let tr = pos2(c.x + dx, c.y - dy);
-            let br = pos2(c.x + dx, c.y + dy);
-            let bot = pos2(c.x, c.y + r);
-            let bl = pos2(c.x - dx, c.y + dy);
-            let tl = pos2(c.x - dx, c.y - dy);
-            p.line_segment([top, tr], s);
-            p.line_segment([tr, br], s);
-            p.line_segment([br, bot], s);
-            p.line_segment([bot, bl], s);
-            p.line_segment([bl, tl], s);
-            p.line_segment([tl, top], s);
-            p.line_segment([tl, c], s);
-            p.line_segment([tr, c], s);
-            p.line_segment([c, bot], s);
-        }
-        NavTab::Runtimes => {
-            let cup = Rect::from_min_max(
-                pos2(c.x - size * 0.28, c.y - size * 0.08),
-                pos2(c.x + size * 0.18, c.y + size * 0.36),
-            );
-            p.rect_stroke(cup, 2.0, s, egui::StrokeKind::Middle);
-            p.circle_stroke(pos2(c.x + size * 0.24, c.y + size * 0.12), size * 0.11, s);
-            p.line_segment(
-                [
-                    pos2(c.x - size * 0.14, c.y - size * 0.22),
-                    pos2(c.x - size * 0.14, c.y - size * 0.38),
-                ],
-                s,
-            );
-            p.line_segment(
-                [
-                    pos2(c.x + size * 0.04, c.y - size * 0.22),
-                    pos2(c.x + size * 0.04, c.y - size * 0.38),
-                ],
-                s,
-            );
-        }
-        NavTab::Accounts => {
-            p.circle_stroke(pos2(c.x, c.y - size * 0.18), size * 0.18, s);
-            p.rect_stroke(
-                Rect::from_min_max(
-                    pos2(c.x - size * 0.30, c.y + size * 0.08),
-                    pos2(c.x + size * 0.30, c.y + size * 0.38),
-                ),
-                4.0,
-                s,
-                egui::StrokeKind::Middle,
-            );
-        }
-        NavTab::Settings => {
-            let y1 = c.y - size * 0.18;
-            let y2 = c.y + size * 0.18;
-            let x_l = c.x - size * 0.36;
-            let x_r = c.x + size * 0.36;
-            p.line_segment([pos2(x_l, y1), pos2(x_r, y1)], s);
-            p.line_segment([pos2(x_l, y2), pos2(x_r, y2)], s);
-            p.circle_filled(pos2(c.x - size * 0.12, y1), size * 0.11, color);
-            p.circle_filled(pos2(c.x + size * 0.14, y2), size * 0.11, color);
-        }
-        NavTab::Updates => {
-            // Download arrow into tray
-            p.line_segment(
-                [
-                    pos2(c.x, c.y - size * 0.34),
-                    pos2(c.x, c.y + size * 0.12),
-                ],
-                s,
-            );
-            p.line_segment(
-                [
-                    pos2(c.x - size * 0.18, c.y - size * 0.04),
-                    pos2(c.x, c.y + size * 0.14),
-                ],
-                s,
-            );
-            p.line_segment(
-                [
-                    pos2(c.x + size * 0.18, c.y - size * 0.04),
-                    pos2(c.x, c.y + size * 0.14),
-                ],
-                s,
-            );
-            p.line_segment(
-                [
-                    pos2(c.x - size * 0.32, c.y + size * 0.18),
-                    pos2(c.x - size * 0.32, c.y + size * 0.34),
-                ],
-                s,
-            );
-            p.line_segment(
-                [
-                    pos2(c.x - size * 0.32, c.y + size * 0.34),
-                    pos2(c.x + size * 0.32, c.y + size * 0.34),
-                ],
-                s,
-            );
-            p.line_segment(
-                [
-                    pos2(c.x + size * 0.32, c.y + size * 0.34),
-                    pos2(c.x + size * 0.32, c.y + size * 0.18),
-                ],
-                s,
-            );
-        }
-    }
+/// Phosphor icons for sidebar navigation painted directly onto a `Painter`.
+pub fn paint_nav_icon(p: &egui::Painter, rect: Rect, tab: NavTab, color: Color32) {
+    use egui_phosphor::regular;
+    let glyph = match tab {
+        NavTab::Instances => regular::CUBE,
+        NavTab::Runtimes => regular::COFFEE,
+        NavTab::Accounts => regular::USER,
+        NavTab::Settings => regular::SLIDERS_HORIZONTAL,
+        NavTab::Updates => regular::CLOUD_ARROW_DOWN,
+    };
+    paint_phosphor(p, rect, glyph, color);
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -403,158 +310,32 @@ pub enum UiIcon {
     Book,
     Bug,
     Video,
+    Check,
+    Update,
 }
 
-/// Crisp 14-16px vector icons painted directly onto a `Painter`.
+/// Crisp Phosphor icons painted directly onto a `Painter`.
 pub fn paint_ui_icon(p: &egui::Painter, rect: Rect, icon: UiIcon, color: Color32) {
-    let sz = rect.width().min(rect.height());
-    let s = Stroke::new(1.5_f32, color);
-    let c = rect.center();
-
-    match icon {
-        UiIcon::ArrowLeft => {
-            p.line_segment([pos2(c.x - sz * 0.34, c.y), pos2(c.x + sz * 0.34, c.y)], s);
-            p.line_segment([pos2(c.x - sz * 0.34, c.y), pos2(c.x - sz * 0.04, c.y - sz * 0.28)], s);
-            p.line_segment([pos2(c.x - sz * 0.34, c.y), pos2(c.x - sz * 0.04, c.y + sz * 0.28)], s);
-        }
-        UiIcon::ChevronLeft => {
-            p.line_segment([pos2(c.x + sz * 0.14, c.y - sz * 0.30), pos2(c.x - sz * 0.16, c.y)], s);
-            p.line_segment([pos2(c.x - sz * 0.16, c.y), pos2(c.x + sz * 0.14, c.y + sz * 0.30)], s);
-        }
-        UiIcon::ChevronRight => {
-            p.line_segment([pos2(c.x - sz * 0.14, c.y - sz * 0.30), pos2(c.x + sz * 0.16, c.y)], s);
-            p.line_segment([pos2(c.x + sz * 0.16, c.y), pos2(c.x - sz * 0.14, c.y + sz * 0.30)], s);
-        }
-        UiIcon::Play => {
-            let pts = vec![
-                pos2(c.x - sz * 0.24, c.y - sz * 0.32),
-                pos2(c.x + sz * 0.34, c.y),
-                pos2(c.x - sz * 0.24, c.y + sz * 0.32),
-            ];
-            p.add(egui::Shape::convex_polygon(pts, color, Stroke::NONE));
-        }
-        UiIcon::Stop => {
-            let sq = Rect::from_center_size(c, Vec2::splat(sz * 0.54));
-            p.rect_filled(sq, 2.0, color);
-        }
-        UiIcon::Folder => {
-            let body = Rect::from_min_max(
-                pos2(c.x - sz * 0.38, c.y - sz * 0.20),
-                pos2(c.x + sz * 0.38, c.y + sz * 0.32),
-            );
-            p.rect_stroke(body, 2.0, s, egui::StrokeKind::Middle);
-            p.line_segment(
-                [
-                    pos2(c.x - sz * 0.38, c.y - sz * 0.20),
-                    pos2(c.x - sz * 0.38, c.y - sz * 0.32),
-                ],
-                s,
-            );
-            p.line_segment(
-                [
-                    pos2(c.x - sz * 0.38, c.y - sz * 0.32),
-                    pos2(c.x - sz * 0.06, c.y - sz * 0.32),
-                ],
-                s,
-            );
-            p.line_segment(
-                [
-                    pos2(c.x - sz * 0.06, c.y - sz * 0.32),
-                    pos2(c.x + sz * 0.04, c.y - sz * 0.20),
-                ],
-                s,
-            );
-        }
-        UiIcon::Trash => {
-            p.line_segment([pos2(c.x - sz * 0.34, c.y - sz * 0.24), pos2(c.x + sz * 0.34, c.y - sz * 0.24)], s);
-            p.line_segment([pos2(c.x - sz * 0.14, c.y - sz * 0.36), pos2(c.x + sz * 0.14, c.y - sz * 0.36)], s);
-            let bin = Rect::from_min_max(
-                pos2(c.x - sz * 0.25, c.y - sz * 0.24),
-                pos2(c.x + sz * 0.25, c.y + sz * 0.36),
-            );
-            p.rect_stroke(bin, 1.5, s, egui::StrokeKind::Middle);
-            p.line_segment([pos2(c.x - sz * 0.08, c.y - sz * 0.08), pos2(c.x - sz * 0.08, c.y + sz * 0.20)], s);
-            p.line_segment([pos2(c.x + sz * 0.08, c.y - sz * 0.08), pos2(c.x + sz * 0.08, c.y + sz * 0.20)], s);
-        }
-        UiIcon::Refresh => {
-            let r = sz * 0.32;
-            let mut pts = Vec::with_capacity(14);
-            for i in 0..14 {
-                let a = -0.35 + (i as f32 / 13.0) * 4.8;
-                pts.push(pos2(c.x + r * a.cos(), c.y + r * a.sin()));
-            }
-            p.add(egui::Shape::line(pts, s));
-            let tip = pos2(c.x + r * (-0.35f32).cos(), c.y + r * (-0.35f32).sin());
-            p.line_segment([tip, pos2(tip.x - sz * 0.18, tip.y - sz * 0.04)], s);
-            p.line_segment([tip, pos2(tip.x + sz * 0.02, tip.y - sz * 0.18)], s);
-        }
-        UiIcon::Download => {
-            p.line_segment([pos2(c.x, c.y - sz * 0.34), pos2(c.x, c.y + sz * 0.14)], s);
-            p.line_segment([pos2(c.x - sz * 0.20, c.y - sz * 0.04), pos2(c.x, c.y + sz * 0.16)], s);
-            p.line_segment([pos2(c.x + sz * 0.20, c.y - sz * 0.04), pos2(c.x, c.y + sz * 0.16)], s);
-            p.line_segment([pos2(c.x - sz * 0.32, c.y + sz * 0.18), pos2(c.x - sz * 0.32, c.y + sz * 0.34)], s);
-            p.line_segment([pos2(c.x - sz * 0.32, c.y + sz * 0.34), pos2(c.x + sz * 0.32, c.y + sz * 0.34)], s);
-            p.line_segment([pos2(c.x + sz * 0.32, c.y + sz * 0.34), pos2(c.x + sz * 0.32, c.y + sz * 0.18)], s);
-        }
-        UiIcon::ExternalLink => {
-            p.line_segment([pos2(c.x - sz * 0.32, c.y - sz * 0.18), pos2(c.x - sz * 0.32, c.y + sz * 0.32)], s);
-            p.line_segment([pos2(c.x - sz * 0.32, c.y + sz * 0.32), pos2(c.x + sz * 0.18, c.y + sz * 0.32)], s);
-            p.line_segment([pos2(c.x + sz * 0.18, c.y + sz * 0.32), pos2(c.x + sz * 0.18, c.y + sz * 0.08)], s);
-            p.line_segment([pos2(c.x - sz * 0.32, c.y - sz * 0.18), pos2(c.x - sz * 0.08, c.y - sz * 0.18)], s);
-            p.line_segment([pos2(c.x - sz * 0.04, c.y + sz * 0.04), pos2(c.x + sz * 0.34, c.y - sz * 0.34)], s);
-            p.line_segment([pos2(c.x + sz * 0.08, c.y - sz * 0.34), pos2(c.x + sz * 0.34, c.y - sz * 0.34)], s);
-            p.line_segment([pos2(c.x + sz * 0.34, c.y - sz * 0.34), pos2(c.x + sz * 0.34, c.y - sz * 0.08)], s);
-        }
-        UiIcon::CopyMigrate => {
-            let back = Rect::from_min_max(
-                pos2(c.x - sz * 0.34, c.y - sz * 0.34),
-                pos2(c.x + sz * 0.10, c.y + sz * 0.14),
-            );
-            let front = Rect::from_min_max(
-                pos2(c.x - sz * 0.10, c.y - sz * 0.14),
-                pos2(c.x + sz * 0.34, c.y + sz * 0.34),
-            );
-            p.rect_stroke(back, 2.0, s, egui::StrokeKind::Middle);
-            p.rect_filled(front, 2.0, crate::ui::CARD);
-            p.rect_stroke(front, 2.0, s, egui::StrokeKind::Middle);
-        }
-        UiIcon::Plus => {
-            p.line_segment([pos2(c.x - sz * 0.30, c.y), pos2(c.x + sz * 0.30, c.y)], s);
-            p.line_segment([pos2(c.x, c.y - sz * 0.30), pos2(c.x, c.y + sz * 0.30)], s);
-        }
-        UiIcon::Code => {
-            p.line_segment([pos2(c.x - sz * 0.16, c.y - sz * 0.22), pos2(c.x - sz * 0.36, c.y)], s);
-            p.line_segment([pos2(c.x - sz * 0.36, c.y), pos2(c.x - sz * 0.16, c.y + sz * 0.22)], s);
-            p.line_segment([pos2(c.x + sz * 0.16, c.y - sz * 0.22), pos2(c.x + sz * 0.36, c.y)], s);
-            p.line_segment([pos2(c.x + sz * 0.36, c.y), pos2(c.x + sz * 0.16, c.y + sz * 0.22)], s);
-            p.line_segment([pos2(c.x + sz * 0.06, c.y - sz * 0.26), pos2(c.x - sz * 0.06, c.y + sz * 0.26)], s);
-        }
-        UiIcon::Book => {
-            let book = Rect::from_min_max(
-                pos2(c.x - sz * 0.32, c.y - sz * 0.30),
-                pos2(c.x + sz * 0.32, c.y + sz * 0.30),
-            );
-            p.rect_stroke(book, 2.0, s, egui::StrokeKind::Middle);
-            p.line_segment([pos2(c.x, c.y - sz * 0.30), pos2(c.x, c.y + sz * 0.30)], s);
-        }
-        UiIcon::Bug => {
-            p.circle_stroke(pos2(c.x, c.y + sz * 0.06), sz * 0.22, s);
-            p.line_segment([pos2(c.x - sz * 0.14, c.y - sz * 0.16), pos2(c.x - sz * 0.26, c.y - sz * 0.32)], s);
-            p.line_segment([pos2(c.x + sz * 0.14, c.y - sz * 0.16), pos2(c.x + sz * 0.26, c.y - sz * 0.32)], s);
-            p.line_segment([pos2(c.x - sz * 0.22, c.y + sz * 0.02), pos2(c.x - sz * 0.38, c.y - sz * 0.04)], s);
-            p.line_segment([pos2(c.x + sz * 0.22, c.y + sz * 0.02), pos2(c.x + sz * 0.38, c.y - sz * 0.04)], s);
-            p.line_segment([pos2(c.x - sz * 0.22, c.y + sz * 0.18), pos2(c.x - sz * 0.36, c.y + sz * 0.26)], s);
-            p.line_segment([pos2(c.x + sz * 0.22, c.y + sz * 0.18), pos2(c.x + sz * 0.36, c.y + sz * 0.26)], s);
-        }
-        UiIcon::Video => {
-            let box_r = Rect::from_min_max(
-                pos2(c.x - sz * 0.36, c.y - sz * 0.24),
-                pos2(c.x + sz * 0.16, c.y + sz * 0.24),
-            );
-            p.rect_stroke(box_r, 2.0, s, egui::StrokeKind::Middle);
-            p.line_segment([pos2(c.x + sz * 0.16, c.y - sz * 0.08), pos2(c.x + sz * 0.38, c.y - sz * 0.20)], s);
-            p.line_segment([pos2(c.x + sz * 0.38, c.y - sz * 0.20), pos2(c.x + sz * 0.38, c.y + sz * 0.20)], s);
-            p.line_segment([pos2(c.x + sz * 0.38, c.y + sz * 0.20), pos2(c.x + sz * 0.16, c.y + sz * 0.08)], s);
-        }
-    }
+    use egui_phosphor::regular;
+    let glyph = match icon {
+        UiIcon::ArrowLeft => regular::ARROW_LEFT,
+        UiIcon::ChevronLeft => regular::CARET_LEFT,
+        UiIcon::ChevronRight => regular::CARET_RIGHT,
+        UiIcon::Play => regular::PLAY,
+        UiIcon::Stop => regular::STOP,
+        UiIcon::Folder => regular::FOLDER_OPEN,
+        UiIcon::Trash => regular::TRASH,
+        UiIcon::Refresh => regular::ARROWS_CLOCKWISE,
+        UiIcon::Download => regular::DOWNLOAD_SIMPLE,
+        UiIcon::ExternalLink => regular::ARROW_SQUARE_OUT,
+        UiIcon::CopyMigrate => regular::COPY,
+        UiIcon::Plus => regular::PLUS,
+        UiIcon::Code => regular::CODE,
+        UiIcon::Book => regular::BOOK_OPEN,
+        UiIcon::Bug => regular::BUG,
+        UiIcon::Video => regular::VIDEO_CAMERA,
+        UiIcon::Check => regular::CHECK,
+        UiIcon::Update => regular::ARROW_CIRCLE_UP,
+    };
+    paint_phosphor(p, rect, glyph, color);
 }

@@ -371,6 +371,8 @@ pub struct InstalledMod {
     pub sha1: String,
     pub enabled: bool,
     pub name: String,
+    pub project_id: Option<String>,
+    pub installed_version_id: Option<String>,
     pub update_available: Option<ModrinthVersion>,
 }
 
@@ -490,6 +492,12 @@ pub enum AppEvent {
         content_type: ContentType,
         updates: std::collections::HashMap<String, ModrinthVersion>,
         error: Option<String>,
+    },
+    InstalledModrinthResolved {
+        instance_id: String,
+        content_type: ContentType,
+        installed_versions: std::collections::HashMap<String, ModrinthVersion>,
+        latest_versions: std::collections::HashMap<String, ModrinthVersion>,
     },
     ModSearchResults(Result<(Vec<ModrinthHit>, u64), String>),
     ModDetailLoaded(Result<(ModrinthProjectDetail, Vec<ModrinthVersion>), String>),

@@ -26,7 +26,7 @@ use crate::mods::migrate::copy_and_update_instance;
 use crate::mods::modrinth::{
     check_updates, fetch_icon_thumbnail, fetch_media_frames, get_project_detail,
     get_project_versions, install_fps_pack, install_mod_with_deps, install_specific_version,
-    search_mods,
+    lookup_versions_by_hashes, search_mods,
 };
 use crate::mods::{delete_mod, scan_content_dir};
 use crate::ui::accounts::{draw_accounts, draw_add_account_modal};
@@ -153,6 +153,16 @@ pub enum InstanceSubTab {
 pub enum ModDetailTab {
     Overview,
     Versions,
+}
+
+#[derive(Debug, Clone)]
+pub enum InstalledModStatus {
+    NotInstalled,
+    UpToDate(InstalledMod),
+    UpdateAvailable {
+        installed: InstalledMod,
+        latest: ModrinthVersion,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -642,6 +652,115 @@ impl OxideApp {
             ContentType::ResourcePack => &self.installed_resource_packs,
             ContentType::ShaderPack => &self.installed_shader_packs,
         }
+    }
+
+    pub fn installed_status_for_project(
+        &self,
+        kind: ContentType,
+        project_id: &str,
+    ) -> InstalledModStatus {
+        let Some(installed) = self
+            .installed_list(kind)
+            .iter()
+            .find(|m| m.project_id.as_deref() == Some(project_id))
+            .cloned()
+        else {
+            return InstalledModStatus::NotInstalled;
+        };
+
+        if let Some(latest) = installed.update_available.clone() {
+            InstalledModStatus::UpdateAvailable { installed, latest }
+        } else {
+            InstalledModStatus::UpToDate(installed)
+        }
+    }
+
+    pub fn installed_status_for_detail(
+        &self,
+        kind: ContentType,
+        project_id: &str,
+        versions: &[ModrinthVersion],
+    ) -> InstalledModStatus {
+        let list = self.installed_list(kind);
+        if let Some(installed) = list
+            .iter()
+            .find(|m| m.project_id.as_deref() == Some(project_id))
+            .cloned()
+        {
+            if let Some(latest) = installed.update_available.clone() {
+                return InstalledModStatus::UpdateAvailable { installed, latest };
+            }
+            if let Some(latest) = versions.first()
+                && installed.installed_version_id.as_deref() != Some(latest.id.as_str())
+                && latest
+                    .primary_file()
+                    .is_some_and(|f| !f.hashes.sha1.eq_ignore_ascii_case(&installed.sha1))
+            {
+                return InstalledModStatus::UpdateAvailable {
+                    installed,
+                    latest: latest.clone(),
+                };
+            }
+            return InstalledModStatus::UpToDate(installed);
+        }
+
+        // Fallback: direct SHA-1 match against fetched project versions
+        for v in versions {
+            if let Some(installed) = list.iter().find(|m| {
+                v.files
+                    .iter()
+                    .any(|f| f.hashes.sha1.eq_ignore_ascii_case(&m.sha1))
+            }) {
+                let installed = installed.clone();
+                if let Some(latest) = versions.first()
+                    && latest.id != v.id
+                    && latest
+                        .primary_file()
+                        .is_some_and(|f| !f.hashes.sha1.eq_ignore_ascii_case(&installed.sha1))
+                {
+                    return InstalledModStatus::UpdateAvailable {
+                        installed,
+                        latest: latest.clone(),
+                    };
+                }
+                return InstalledModStatus::UpToDate(installed);
+            }
+        }
+
+        InstalledModStatus::NotInstalled
+    }
+
+    pub fn resolve_installed_modrinth_status(&self, instance: &Instance, kind: ContentType) {
+        let hashes: Vec<String> = self
+            .installed_list(kind)
+            .iter()
+            .filter(|m| !m.sha1.is_empty())
+            .map(|m| m.sha1.clone())
+            .collect();
+        if hashes.is_empty() {
+            return;
+        }
+        let client = self.http_client();
+        let mc_ver = instance.mc_version.clone();
+        let loader = instance.loader;
+        let id = instance.id.clone();
+        let tx = self.tx.clone();
+        self.rt.spawn(async move {
+            let (installed_res, latest_res) = futures_util::join!(
+                lookup_versions_by_hashes(&client, &hashes),
+                check_updates(&client, kind, &hashes, &mc_ver, loader)
+            );
+            let installed_versions = installed_res.unwrap_or_default();
+            let latest_versions = latest_res.unwrap_or_default();
+            if !installed_versions.is_empty() || !latest_versions.is_empty() {
+                let _ = tx.send(AppEvent::InstalledModrinthResolved {
+                    instance_id: id,
+                    content_type: kind,
+                    installed_versions,
+                    latest_versions,
+                });
+            }
+        });
     }
 
     pub fn scan_instance_content(&self, instance_id: &str, kind: ContentType) {
@@ -1546,10 +1665,50 @@ impl OxideApp {
                     mods,
                 } => {
                     if self.selected_instance_id.as_deref() == Some(instance_id.as_str()) {
+                        let has_items = !mods.is_empty();
                         match content_type {
                             ContentType::Mod => self.installed_mods = mods,
                             ContentType::ResourcePack => self.installed_resource_packs = mods,
                             ContentType::ShaderPack => self.installed_shader_packs = mods,
+                        }
+                        if has_items
+                            && let Some(inst) = self
+                                .instances
+                                .iter()
+                                .find(|i| i.id == instance_id)
+                                .cloned()
+                        {
+                            self.resolve_installed_modrinth_status(&inst, content_type);
+                        }
+                    }
+                }
+                AppEvent::InstalledModrinthResolved {
+                    instance_id,
+                    content_type,
+                    installed_versions,
+                    latest_versions,
+                } => {
+                    if self.selected_instance_id.as_deref() == Some(instance_id.as_str()) {
+                        let list = match content_type {
+                            ContentType::Mod => &mut self.installed_mods,
+                            ContentType::ResourcePack => &mut self.installed_resource_packs,
+                            ContentType::ShaderPack => &mut self.installed_shader_packs,
+                        };
+                        for m in list {
+                            if let Some(inst_ver) = installed_versions.get(&m.sha1) {
+                                m.project_id = Some(inst_ver.project_id.clone());
+                                m.installed_version_id = Some(inst_ver.id.clone());
+                            }
+                            if let Some(upd) = latest_versions.get(&m.sha1) {
+                                if m.project_id.is_none() {
+                                    m.project_id = Some(upd.project_id.clone());
+                                }
+                                let is_newer = upd
+                                    .primary_file()
+                                    .is_some_and(|f| !f.hashes.sha1.eq_ignore_ascii_case(&m.sha1))
+                                    && m.installed_version_id.as_deref() != Some(upd.id.as_str());
+                                m.update_available = if is_newer { Some(upd.clone()) } else { None };
+                            }
                         }
                     }
                 }

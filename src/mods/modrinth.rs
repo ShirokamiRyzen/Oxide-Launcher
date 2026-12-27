@@ -27,6 +27,12 @@ struct UpdateFilesRequest<'a> {
     game_versions: Vec<&'a str>,
 }
 
+#[derive(Serialize)]
+struct LookupFilesRequest<'a> {
+    hashes: &'a [String],
+    algorithm: &'a str,
+}
+
 #[allow(clippy::too_many_arguments)]
 pub async fn search_mods(
     client: &Client,
@@ -492,6 +498,31 @@ pub async fn check_updates(
         .json()
         .await?;
 
+    Ok(map)
+}
+
+/// Resolves installed file SHA-1 hashes to their exact Modrinth version metadata.
+pub async fn lookup_versions_by_hashes(
+    client: &Client,
+    hashes: &[String],
+) -> Result<HashMap<String, ModrinthVersion>> {
+    if hashes.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let body = LookupFilesRequest {
+        hashes,
+        algorithm: "sha1",
+    };
+    let map: HashMap<String, ModrinthVersion> = client
+        .post(format!("{}/version_files", MODRINTH_API))
+        .header("User-Agent", USER_AGENT)
+        .json(&body)
+        .send()
+        .await
+        .context("Modrinth hash lookup failed")?
+        .error_for_status()?
+        .json()
+        .await?;
     Ok(map)
 }
 

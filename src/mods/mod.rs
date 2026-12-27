@@ -45,6 +45,8 @@ pub fn scan_content_dir(dir: &Path, kind: ContentType) -> Vec<InstalledMod> {
             sha1,
             enabled,
             name: display_name,
+            project_id: None,
+            installed_version_id: None,
             update_available: None,
         });
     }

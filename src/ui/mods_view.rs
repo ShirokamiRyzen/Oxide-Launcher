@@ -1,15 +1,16 @@
-use crate::app::{ConfirmAction, InstanceSubTab, ModDetailTab, OxideApp};
+use crate::app::{ConfirmAction, InstalledModStatus, InstanceSubTab, ModDetailTab, OxideApp};
 use crate::models::{
-    ContentType, Instance, LoaderType, ModrinthCategory, ModrinthProjectDetail, ModrinthSort,
-    ModrinthVersion,
+    ContentType, InstalledMod, Instance, LoaderType, ModrinthCategory, ModrinthProjectDetail,
+    ModrinthSort, ModrinthVersion,
 };
 use crate::mods::toggle_mod_enabled;
 use crate::ui::icons::{UiIcon, draw_mod_icon, paint_ui_icon};
 use crate::ui::instances::build_unified_version_options;
 use crate::ui::{
-    BODY_FG, BORDER, DESTRUCTIVE, FG, MUTED, MUTED_FG, SUCCESS, WIN_ACCENT, badge, card_frame,
-    destructive_icon_button, icon_button, modal_backdrop_and_offset, outline_button,
-    primary_button, primary_icon_button, secondary_button, segmented_tabs,
+    BODY_FG, BORDER, DESTRUCTIVE, FG, MUTED, MUTED_FG, SUCCESS, WIN_ACCENT, accent_icon_button,
+    badge, card_frame, destructive_icon_button, icon_button, installed_icon_badge,
+    installed_pill, modal_backdrop_and_offset, outline_button, primary_button, primary_icon_button,
+    secondary_button, segmented_tabs, update_icon_button,
 };
 use egui::{
     Color32, ColorImage, FontId, RichText, ScrollArea, Stroke, TextFormat, TextureHandle,
@@ -261,6 +262,7 @@ pub fn draw_browse_tab(app: &mut OxideApp, ui: &mut egui::Ui, instance: &Instanc
     ui.add_space(8.0);
 
     let mut install_pid: Option<String> = None;
+    let mut update_pair: Option<(InstalledMod, ModrinthVersion)> = None;
     let mut open_detail_pid: Option<String> = None;
 
     let total_pages = (app.mod_search_total.max(1) as f64 / 20.0).ceil() as u32;
@@ -328,8 +330,23 @@ pub fn draw_browse_tab(app: &mut OxideApp, ui: &mut egui::Ui, instance: &Instanc
                             if is_installing {
                                 ui.spinner();
                                 ui.label(RichText::new("Installing...").size(12.0).color(MUTED_FG));
-                            } else if icon_button(ui, UiIcon::Download, "Install").clicked() {
-                                install_pid = Some(hit.project_id.clone());
+                            } else {
+                                match app.installed_status_for_project(kind, &hit.project_id) {
+                                    InstalledModStatus::NotInstalled => {
+                                        if icon_button(ui, UiIcon::Download, "Install").clicked() {
+                                            install_pid = Some(hit.project_id.clone());
+                                        }
+                                    }
+                                    InstalledModStatus::UpToDate(_) => {
+                                        installed_icon_badge(ui, "Installed (Up to date)");
+                                    }
+                                    InstalledModStatus::UpdateAvailable { installed, latest } => {
+                                        let tip = format!("Update to {}", latest.version_number);
+                                        if update_icon_button(ui, &tip).clicked() {
+                                            update_pair = Some((installed, latest));
+                                        }
+                                    }
+                                }
                             }
                             if icon_button(ui, UiIcon::Book, "View Details").clicked() {
                                 open_detail_pid = Some(hit.project_id.clone());
@@ -380,6 +397,9 @@ pub fn draw_browse_tab(app: &mut OxideApp, ui: &mut egui::Ui, instance: &Instanc
     if let Some(pid) = install_pid {
         app.install_modrinth_mod(instance, kind, pid);
     }
+    if let Some((old_mod, new_ver)) = update_pair {
+        app.update_single_content(instance, kind, old_mod, new_ver);
+    }
 }
 
 fn draw_mod_detail_view(
@@ -392,6 +412,7 @@ fn draw_mod_detail_view(
     let kind = app.browse_content_type;
     let mut go_back = false;
     let mut install_latest: Option<ModrinthVersion> = None;
+    let mut update_latest: Option<(InstalledMod, ModrinthVersion)> = None;
 
     // Row 1: Back icon + primary actions
     let back_tip = if app.mod_detail_history.is_empty() {
@@ -404,13 +425,36 @@ fn draw_mod_detail_view(
             go_back = true;
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if let Some(latest) = versions.first().cloned() {
-                let busy = app.installing_keys.contains(&latest.id);
-                if busy {
-                    ui.spinner();
-                    ui.label(RichText::new("Installing...").size(12.0).color(MUTED_FG));
-                } else if primary_icon_button(ui, UiIcon::Download, "Install Latest").clicked() {
-                    install_latest = Some(latest);
+            let status = app.installed_status_for_detail(kind, &detail.id, versions);
+            match status {
+                InstalledModStatus::NotInstalled => {
+                    if let Some(latest) = versions.first().cloned() {
+                        let busy = app.installing_keys.contains(&latest.id);
+                        if busy {
+                            ui.spinner();
+                            ui.label(RichText::new("Installing...").size(12.0).color(MUTED_FG));
+                        } else if primary_icon_button(ui, UiIcon::Download, "Install Latest").clicked() {
+                            install_latest = Some(latest);
+                        }
+                    }
+                }
+                InstalledModStatus::UpToDate(_) => {
+                    installed_pill(ui, "Installed");
+                }
+                InstalledModStatus::UpdateAvailable { installed, latest } => {
+                    let busy = app.installing_keys.contains(&latest.id);
+                    if busy {
+                        ui.spinner();
+                        ui.label(RichText::new("Updating...").size(12.0).color(MUTED_FG));
+                    } else if accent_icon_button(
+                        ui,
+                        UiIcon::Update,
+                        &format!("Update ({})", latest.version_number),
+                    )
+                    .clicked()
+                    {
+                        update_latest = Some((installed, latest));
+                    }
                 }
             }
             if icon_button(ui, UiIcon::ExternalLink, "Open on Modrinth").clicked() {
@@ -433,6 +477,9 @@ fn draw_mod_detail_view(
     }
     if let Some(latest) = install_latest {
         app.install_modrinth_version(instance, kind, latest);
+    }
+    if let Some((old_mod, new_ver)) = update_latest {
+        app.update_single_content(instance, kind, old_mod, new_ver);
     }
 
     ui.add_space(10.0);
@@ -567,11 +614,29 @@ fn draw_mod_detail_view(
             }
 
             let mut install_ver: Option<ModrinthVersion> = None;
+            let installed_for_project = app
+                .installed_list(kind)
+                .iter()
+                .find(|m| {
+                    m.project_id.as_deref() == Some(detail.id.as_str())
+                        || versions.iter().any(|ver| {
+                            ver.files
+                                .iter()
+                                .any(|f| f.hashes.sha1.eq_ignore_ascii_case(&m.sha1))
+                        })
+                })
+                .cloned();
             ScrollArea::vertical()
                 .id_salt("mod_versions_scroll")
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
                     for v in versions {
+                        let is_this_installed = app.installed_list(kind).iter().any(|m| {
+                            m.installed_version_id.as_deref() == Some(v.id.as_str())
+                                || v.files
+                                    .iter()
+                                    .any(|f| f.hashes.sha1.eq_ignore_ascii_case(&m.sha1))
+                        });
                         card_frame().show(ui, |ui| {
                             ui.set_width(ui.available_width());
                             ui.horizontal(|ui| {
@@ -616,7 +681,15 @@ fn draw_mod_detail_view(
                                                     .size(12.0)
                                                     .color(MUTED_FG),
                                             );
-                                        } else if icon_button(ui, UiIcon::Download, "Install this version").clicked() {
+                                        } else if is_this_installed {
+                                            installed_icon_badge(ui, "Installed");
+                                        } else if icon_button(
+                                            ui,
+                                            UiIcon::Download,
+                                            "Install this version",
+                                        )
+                                        .clicked()
+                                        {
                                             install_ver = Some(v.clone());
                                         }
                                     },
@@ -628,7 +701,11 @@ fn draw_mod_detail_view(
                 });
 
             if let Some(ver) = install_ver {
-                app.install_modrinth_version(instance, kind, ver);
+                if let Some(old_mod) = installed_for_project {
+                    app.update_single_content(instance, kind, old_mod, ver);
+                } else {
+                    app.install_modrinth_version(instance, kind, ver);
+                }
             }
         }
     }

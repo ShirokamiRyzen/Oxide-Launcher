@@ -26,7 +26,7 @@ pub const PRIMARY_BG: Color32 = Color32::from_rgb(212, 119, 68); // #D47744 (Oxi
 pub const PRIMARY_FG: Color32 = Color32::from_rgb(20, 17, 15); // #14110F
 pub const OXIDE_ACCENT: Color32 = Color32::from_rgb(78, 200, 184); // #4EC8B8 (Verdigris Patina)
 pub const DESTRUCTIVE: Color32 = Color32::from_rgb(248, 113, 113); // #F87171
-pub const DESTRUCTIVE_BG: Color32 = Color32::from_rgb(51, 30, 34); // #331E22
+pub const DESTRUCTIVE_BG: Color32 = Color32::from_rgb(59, 34, 38); // #3B2226
 pub const DESTRUCTIVE_BORDER: Color32 = Color32::from_rgb(127, 52, 60); // #7F343C
 pub const SUCCESS: Color32 = Color32::from_rgb(52, 211, 153); // #34D399
 pub const WIN_ACCENT: Color32 = OXIDE_ACCENT;
@@ -46,17 +46,17 @@ pub fn apply_theme(ctx: &egui::Context) {
     visuals.widgets.noninteractive.corner_radius = CornerRadius::same(6);
 
     visuals.widgets.inactive.bg_fill = MUTED;
-    visuals.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, BORDER);
+    visuals.widgets.inactive.bg_stroke = Stroke::NONE;
     visuals.widgets.inactive.fg_stroke = Stroke::new(1.0_f32, FG);
     visuals.widgets.inactive.corner_radius = CornerRadius::same(6);
 
     visuals.widgets.hovered.bg_fill = HOVER;
-    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, BORDER_HOVER);
+    visuals.widgets.hovered.bg_stroke = Stroke::NONE;
     visuals.widgets.hovered.fg_stroke = Stroke::new(1.0_f32, FG);
     visuals.widgets.hovered.corner_radius = CornerRadius::same(6);
 
     visuals.widgets.active.bg_fill = HOVER;
-    visuals.widgets.active.bg_stroke = Stroke::new(1.0_f32, OXIDE_ACCENT);
+    visuals.widgets.active.bg_stroke = Stroke::NONE;
     visuals.widgets.active.fg_stroke = Stroke::new(1.0_f32, FG);
     visuals.widgets.active.corner_radius = CornerRadius::same(6);
 
@@ -146,12 +146,15 @@ fn load_native_fonts(ctx: &egui::Context) {
                     .push("segoe_ui".into());
             }
 
+            egui_phosphor::add_to_fonts(&mut fonts, egui_phosphor::Variant::Regular);
             ctx.set_fonts(fonts);
             return;
         }
     }
 
-    ctx.set_fonts(FontDefinitions::default());
+    let mut fonts = FontDefinitions::default();
+    egui_phosphor::add_to_fonts(&mut fonts, egui_phosphor::Variant::Regular);
+    ctx.set_fonts(fonts);
 }
 
 pub fn card_frame() -> egui::Frame {
@@ -165,26 +168,29 @@ pub fn card_frame() -> egui::Frame {
 pub fn primary_button(text: &str) -> egui::Button<'_> {
     egui::Button::new(egui::RichText::new(text).color(PRIMARY_FG).strong().size(13.0))
         .fill(PRIMARY_BG)
-        .stroke(Stroke::new(1.0_f32, Color32::from_rgb(228, 138, 86)))
+        .stroke(Stroke::NONE)
         .corner_radius(6)
 }
 
 pub fn secondary_button(text: &str) -> egui::Button<'_> {
     egui::Button::new(egui::RichText::new(text).color(FG).size(13.0))
         .fill(HOVER)
-        .stroke(Stroke::new(1.0_f32, BORDER))
+        .stroke(Stroke::NONE)
+        .corner_radius(6)
 }
 
 pub fn outline_button(text: &str) -> egui::Button<'_> {
     egui::Button::new(egui::RichText::new(text).color(FG).size(13.0))
-        .fill(Color32::TRANSPARENT)
-        .stroke(Stroke::new(1.0_f32, BORDER))
+        .fill(MUTED)
+        .stroke(Stroke::NONE)
+        .corner_radius(6)
 }
 
 pub fn destructive_button(text: &str) -> egui::Button<'_> {
     egui::Button::new(egui::RichText::new(text).color(DESTRUCTIVE).size(13.0))
         .fill(DESTRUCTIVE_BG)
-        .stroke(Stroke::new(1.0_f32, DESTRUCTIVE_BORDER))
+        .stroke(Stroke::NONE)
+        .corner_radius(6)
 }
 
 pub fn icon_button(
@@ -193,18 +199,10 @@ pub fn icon_button(
     tooltip: &str,
 ) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(30.0, 30.0), egui::Sense::click());
-    let hovered = resp.hovered();
-    let fill = if hovered { HOVER } else { CARD };
-    let stroke_col = if hovered { BORDER_HOVER } else { BORDER };
+    let fill = if resp.hovered() { HOVER } else { MUTED };
     let p = ui.painter();
     p.rect_filled(rect, 6.0, fill);
-    p.rect_stroke(
-        rect,
-        6.0,
-        Stroke::new(1.0_f32, stroke_col),
-        egui::StrokeKind::Inside,
-    );
-    let icon_rect = egui::Rect::from_center_size(rect.center(), egui::vec2(14.0, 14.0));
+    let icon_rect = egui::Rect::from_center_size(rect.center(), egui::vec2(15.0, 15.0));
     crate::ui::icons::paint_ui_icon(p, icon_rect, icon, FG);
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
         .on_hover_text(tooltip)
@@ -216,21 +214,14 @@ pub fn destructive_icon_button(
     tooltip: &str,
 ) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(30.0, 30.0), egui::Sense::click());
-    let hovered = resp.hovered();
-    let fill = if hovered {
-        Color32::from_rgb(72, 34, 40)
+    let fill = if resp.hovered() {
+        Color32::from_rgb(78, 41, 47)
     } else {
         DESTRUCTIVE_BG
     };
     let p = ui.painter();
     p.rect_filled(rect, 6.0, fill);
-    p.rect_stroke(
-        rect,
-        6.0,
-        Stroke::new(1.0_f32, DESTRUCTIVE_BORDER),
-        egui::StrokeKind::Inside,
-    );
-    let icon_rect = egui::Rect::from_center_size(rect.center(), egui::vec2(14.0, 14.0));
+    let icon_rect = egui::Rect::from_center_size(rect.center(), egui::vec2(15.0, 15.0));
     crate::ui::icons::paint_ui_icon(p, icon_rect, icon, DESTRUCTIVE);
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
         .on_hover_text(tooltip)
@@ -252,15 +243,9 @@ pub fn primary_icon_button(
     };
     let p = ui.painter();
     p.rect_filled(rect, 6.0, fill);
-    p.rect_stroke(
-        rect,
-        6.0,
-        Stroke::new(1.0_f32, Color32::from_rgb(228, 138, 86)),
-        egui::StrokeKind::Inside,
-    );
     let icon_rect = egui::Rect::from_center_size(
         egui::pos2(rect.min.x + 17.0, rect.center().y),
-        egui::vec2(13.0, 13.0),
+        egui::vec2(14.0, 14.0),
     );
     crate::ui::icons::paint_ui_icon(p, icon_rect, icon, PRIMARY_FG);
     p.galley(
@@ -269,6 +254,78 @@ pub fn primary_icon_button(
         PRIMARY_FG,
     );
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+pub fn update_icon_button(ui: &mut egui::Ui, tooltip: &str) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(30.0, 30.0), egui::Sense::click());
+    let fill = if resp.hovered() {
+        Color32::from_rgb(95, 214, 198)
+    } else {
+        OXIDE_ACCENT
+    };
+    let p = ui.painter();
+    p.rect_filled(rect, 6.0, fill);
+    let icon_rect = egui::Rect::from_center_size(rect.center(), egui::vec2(16.0, 16.0));
+    crate::ui::icons::paint_ui_icon(p, icon_rect, crate::ui::icons::UiIcon::Update, PRIMARY_FG);
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(tooltip)
+}
+
+pub fn accent_icon_button(
+    ui: &mut egui::Ui,
+    icon: crate::ui::icons::UiIcon,
+    label: &str,
+) -> egui::Response {
+    let font = egui::FontId::proportional(13.0);
+    let galley = ui.painter().layout_no_wrap(label.to_string(), font, PRIMARY_FG);
+    let w = (galley.size().x + 42.0).max(88.0);
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(w, 30.0), egui::Sense::click());
+    let fill = if resp.hovered() {
+        Color32::from_rgb(95, 214, 198)
+    } else {
+        OXIDE_ACCENT
+    };
+    let p = ui.painter();
+    p.rect_filled(rect, 6.0, fill);
+    let icon_rect = egui::Rect::from_center_size(
+        egui::pos2(rect.min.x + 17.0, rect.center().y),
+        egui::vec2(15.0, 15.0),
+    );
+    crate::ui::icons::paint_ui_icon(p, icon_rect, icon, PRIMARY_FG);
+    p.galley(
+        egui::pos2(rect.min.x + 29.0, rect.center().y - galley.size().y * 0.5),
+        galley,
+        PRIMARY_FG,
+    );
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+pub fn installed_icon_badge(ui: &mut egui::Ui, tooltip: &str) {
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(30.0, 30.0), egui::Sense::hover());
+    let p = ui.painter();
+    p.rect_filled(rect, 6.0, Color32::from_rgb(30, 54, 46));
+    let icon_rect = egui::Rect::from_center_size(rect.center(), egui::vec2(15.0, 15.0));
+    crate::ui::icons::paint_ui_icon(p, icon_rect, crate::ui::icons::UiIcon::Check, SUCCESS);
+    resp.on_hover_text(tooltip);
+}
+
+pub fn installed_pill(ui: &mut egui::Ui, label: &str) {
+    let font = egui::FontId::proportional(13.0);
+    let galley = ui.painter().layout_no_wrap(label.to_string(), font, SUCCESS);
+    let w = (galley.size().x + 42.0).max(88.0);
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(w, 30.0), egui::Sense::hover());
+    let p = ui.painter();
+    p.rect_filled(rect, 6.0, Color32::from_rgb(30, 54, 46));
+    let icon_rect = egui::Rect::from_center_size(
+        egui::pos2(rect.min.x + 17.0, rect.center().y),
+        egui::vec2(15.0, 15.0),
+    );
+    crate::ui::icons::paint_ui_icon(p, icon_rect, crate::ui::icons::UiIcon::Check, SUCCESS);
+    p.galley(
+        egui::pos2(rect.min.x + 29.0, rect.center().y - galley.size().y * 0.5),
+        galley,
+        SUCCESS,
+    );
 }
 
 pub fn badge(ui: &mut egui::Ui, text: &str) {
@@ -334,11 +391,10 @@ pub fn segmented_tabs<T: PartialEq + Copy>(
                         .ctx()
                         .animate_bool_with_time(ui.id().with(("seg_tab", idx)), active, 0.14);
                     let fill = lerp_color(Color32::TRANSPARENT, CARD, t);
-                    let stroke_col = lerp_color(Color32::TRANSPARENT, BORDER_HOVER, t);
                     let color = lerp_color(MUTED_FG, FG, t);
                     let btn = egui::Button::new(egui::RichText::new(*label).color(color).size(12.5))
                         .fill(fill)
-                        .stroke(Stroke::new(1.0_f32, stroke_col))
+                        .stroke(Stroke::NONE)
                         .corner_radius(4);
                     if ui.add(btn).clicked() && !active {
                         *current = *val;
