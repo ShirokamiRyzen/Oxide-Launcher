@@ -384,3 +384,177 @@ pub fn paint_nav_icon(p: &egui::Painter, rect: Rect, tab: NavTab, color: Color32
         }
     }
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UiIcon {
+    ArrowLeft,
+    ChevronLeft,
+    ChevronRight,
+    Play,
+    Stop,
+    Folder,
+    Trash,
+    Refresh,
+    Download,
+    ExternalLink,
+    CopyMigrate,
+    Plus,
+    Code,
+    Book,
+    Bug,
+    Video,
+}
+
+/// Crisp 14-16px vector icons painted directly onto a `Painter`.
+pub fn paint_ui_icon(p: &egui::Painter, rect: Rect, icon: UiIcon, color: Color32) {
+    let sz = rect.width().min(rect.height());
+    let s = Stroke::new(1.5_f32, color);
+    let c = rect.center();
+
+    match icon {
+        UiIcon::ArrowLeft => {
+            p.line_segment([pos2(c.x - sz * 0.34, c.y), pos2(c.x + sz * 0.34, c.y)], s);
+            p.line_segment([pos2(c.x - sz * 0.34, c.y), pos2(c.x - sz * 0.04, c.y - sz * 0.28)], s);
+            p.line_segment([pos2(c.x - sz * 0.34, c.y), pos2(c.x - sz * 0.04, c.y + sz * 0.28)], s);
+        }
+        UiIcon::ChevronLeft => {
+            p.line_segment([pos2(c.x + sz * 0.14, c.y - sz * 0.30), pos2(c.x - sz * 0.16, c.y)], s);
+            p.line_segment([pos2(c.x - sz * 0.16, c.y), pos2(c.x + sz * 0.14, c.y + sz * 0.30)], s);
+        }
+        UiIcon::ChevronRight => {
+            p.line_segment([pos2(c.x - sz * 0.14, c.y - sz * 0.30), pos2(c.x + sz * 0.16, c.y)], s);
+            p.line_segment([pos2(c.x + sz * 0.16, c.y), pos2(c.x - sz * 0.14, c.y + sz * 0.30)], s);
+        }
+        UiIcon::Play => {
+            let pts = vec![
+                pos2(c.x - sz * 0.24, c.y - sz * 0.32),
+                pos2(c.x + sz * 0.34, c.y),
+                pos2(c.x - sz * 0.24, c.y + sz * 0.32),
+            ];
+            p.add(egui::Shape::convex_polygon(pts, color, Stroke::NONE));
+        }
+        UiIcon::Stop => {
+            let sq = Rect::from_center_size(c, Vec2::splat(sz * 0.54));
+            p.rect_filled(sq, 2.0, color);
+        }
+        UiIcon::Folder => {
+            let body = Rect::from_min_max(
+                pos2(c.x - sz * 0.38, c.y - sz * 0.20),
+                pos2(c.x + sz * 0.38, c.y + sz * 0.32),
+            );
+            p.rect_stroke(body, 2.0, s, egui::StrokeKind::Middle);
+            p.line_segment(
+                [
+                    pos2(c.x - sz * 0.38, c.y - sz * 0.20),
+                    pos2(c.x - sz * 0.38, c.y - sz * 0.32),
+                ],
+                s,
+            );
+            p.line_segment(
+                [
+                    pos2(c.x - sz * 0.38, c.y - sz * 0.32),
+                    pos2(c.x - sz * 0.06, c.y - sz * 0.32),
+                ],
+                s,
+            );
+            p.line_segment(
+                [
+                    pos2(c.x - sz * 0.06, c.y - sz * 0.32),
+                    pos2(c.x + sz * 0.04, c.y - sz * 0.20),
+                ],
+                s,
+            );
+        }
+        UiIcon::Trash => {
+            p.line_segment([pos2(c.x - sz * 0.34, c.y - sz * 0.24), pos2(c.x + sz * 0.34, c.y - sz * 0.24)], s);
+            p.line_segment([pos2(c.x - sz * 0.14, c.y - sz * 0.36), pos2(c.x + sz * 0.14, c.y - sz * 0.36)], s);
+            let bin = Rect::from_min_max(
+                pos2(c.x - sz * 0.25, c.y - sz * 0.24),
+                pos2(c.x + sz * 0.25, c.y + sz * 0.36),
+            );
+            p.rect_stroke(bin, 1.5, s, egui::StrokeKind::Middle);
+            p.line_segment([pos2(c.x - sz * 0.08, c.y - sz * 0.08), pos2(c.x - sz * 0.08, c.y + sz * 0.20)], s);
+            p.line_segment([pos2(c.x + sz * 0.08, c.y - sz * 0.08), pos2(c.x + sz * 0.08, c.y + sz * 0.20)], s);
+        }
+        UiIcon::Refresh => {
+            let r = sz * 0.32;
+            let mut pts = Vec::with_capacity(14);
+            for i in 0..14 {
+                let a = -0.35 + (i as f32 / 13.0) * 4.8;
+                pts.push(pos2(c.x + r * a.cos(), c.y + r * a.sin()));
+            }
+            p.add(egui::Shape::line(pts, s));
+            let tip = pos2(c.x + r * (-0.35f32).cos(), c.y + r * (-0.35f32).sin());
+            p.line_segment([tip, pos2(tip.x - sz * 0.18, tip.y - sz * 0.04)], s);
+            p.line_segment([tip, pos2(tip.x + sz * 0.02, tip.y - sz * 0.18)], s);
+        }
+        UiIcon::Download => {
+            p.line_segment([pos2(c.x, c.y - sz * 0.34), pos2(c.x, c.y + sz * 0.14)], s);
+            p.line_segment([pos2(c.x - sz * 0.20, c.y - sz * 0.04), pos2(c.x, c.y + sz * 0.16)], s);
+            p.line_segment([pos2(c.x + sz * 0.20, c.y - sz * 0.04), pos2(c.x, c.y + sz * 0.16)], s);
+            p.line_segment([pos2(c.x - sz * 0.32, c.y + sz * 0.18), pos2(c.x - sz * 0.32, c.y + sz * 0.34)], s);
+            p.line_segment([pos2(c.x - sz * 0.32, c.y + sz * 0.34), pos2(c.x + sz * 0.32, c.y + sz * 0.34)], s);
+            p.line_segment([pos2(c.x + sz * 0.32, c.y + sz * 0.34), pos2(c.x + sz * 0.32, c.y + sz * 0.18)], s);
+        }
+        UiIcon::ExternalLink => {
+            p.line_segment([pos2(c.x - sz * 0.32, c.y - sz * 0.18), pos2(c.x - sz * 0.32, c.y + sz * 0.32)], s);
+            p.line_segment([pos2(c.x - sz * 0.32, c.y + sz * 0.32), pos2(c.x + sz * 0.18, c.y + sz * 0.32)], s);
+            p.line_segment([pos2(c.x + sz * 0.18, c.y + sz * 0.32), pos2(c.x + sz * 0.18, c.y + sz * 0.08)], s);
+            p.line_segment([pos2(c.x - sz * 0.32, c.y - sz * 0.18), pos2(c.x - sz * 0.08, c.y - sz * 0.18)], s);
+            p.line_segment([pos2(c.x - sz * 0.04, c.y + sz * 0.04), pos2(c.x + sz * 0.34, c.y - sz * 0.34)], s);
+            p.line_segment([pos2(c.x + sz * 0.08, c.y - sz * 0.34), pos2(c.x + sz * 0.34, c.y - sz * 0.34)], s);
+            p.line_segment([pos2(c.x + sz * 0.34, c.y - sz * 0.34), pos2(c.x + sz * 0.34, c.y - sz * 0.08)], s);
+        }
+        UiIcon::CopyMigrate => {
+            let back = Rect::from_min_max(
+                pos2(c.x - sz * 0.34, c.y - sz * 0.34),
+                pos2(c.x + sz * 0.10, c.y + sz * 0.14),
+            );
+            let front = Rect::from_min_max(
+                pos2(c.x - sz * 0.10, c.y - sz * 0.14),
+                pos2(c.x + sz * 0.34, c.y + sz * 0.34),
+            );
+            p.rect_stroke(back, 2.0, s, egui::StrokeKind::Middle);
+            p.rect_filled(front, 2.0, crate::ui::CARD);
+            p.rect_stroke(front, 2.0, s, egui::StrokeKind::Middle);
+        }
+        UiIcon::Plus => {
+            p.line_segment([pos2(c.x - sz * 0.30, c.y), pos2(c.x + sz * 0.30, c.y)], s);
+            p.line_segment([pos2(c.x, c.y - sz * 0.30), pos2(c.x, c.y + sz * 0.30)], s);
+        }
+        UiIcon::Code => {
+            p.line_segment([pos2(c.x - sz * 0.16, c.y - sz * 0.22), pos2(c.x - sz * 0.36, c.y)], s);
+            p.line_segment([pos2(c.x - sz * 0.36, c.y), pos2(c.x - sz * 0.16, c.y + sz * 0.22)], s);
+            p.line_segment([pos2(c.x + sz * 0.16, c.y - sz * 0.22), pos2(c.x + sz * 0.36, c.y)], s);
+            p.line_segment([pos2(c.x + sz * 0.36, c.y), pos2(c.x + sz * 0.16, c.y + sz * 0.22)], s);
+            p.line_segment([pos2(c.x + sz * 0.06, c.y - sz * 0.26), pos2(c.x - sz * 0.06, c.y + sz * 0.26)], s);
+        }
+        UiIcon::Book => {
+            let book = Rect::from_min_max(
+                pos2(c.x - sz * 0.32, c.y - sz * 0.30),
+                pos2(c.x + sz * 0.32, c.y + sz * 0.30),
+            );
+            p.rect_stroke(book, 2.0, s, egui::StrokeKind::Middle);
+            p.line_segment([pos2(c.x, c.y - sz * 0.30), pos2(c.x, c.y + sz * 0.30)], s);
+        }
+        UiIcon::Bug => {
+            p.circle_stroke(pos2(c.x, c.y + sz * 0.06), sz * 0.22, s);
+            p.line_segment([pos2(c.x - sz * 0.14, c.y - sz * 0.16), pos2(c.x - sz * 0.26, c.y - sz * 0.32)], s);
+            p.line_segment([pos2(c.x + sz * 0.14, c.y - sz * 0.16), pos2(c.x + sz * 0.26, c.y - sz * 0.32)], s);
+            p.line_segment([pos2(c.x - sz * 0.22, c.y + sz * 0.02), pos2(c.x - sz * 0.38, c.y - sz * 0.04)], s);
+            p.line_segment([pos2(c.x + sz * 0.22, c.y + sz * 0.02), pos2(c.x + sz * 0.38, c.y - sz * 0.04)], s);
+            p.line_segment([pos2(c.x - sz * 0.22, c.y + sz * 0.18), pos2(c.x - sz * 0.36, c.y + sz * 0.26)], s);
+            p.line_segment([pos2(c.x + sz * 0.22, c.y + sz * 0.18), pos2(c.x + sz * 0.36, c.y + sz * 0.26)], s);
+        }
+        UiIcon::Video => {
+            let box_r = Rect::from_min_max(
+                pos2(c.x - sz * 0.36, c.y - sz * 0.24),
+                pos2(c.x + sz * 0.16, c.y + sz * 0.24),
+            );
+            p.rect_stroke(box_r, 2.0, s, egui::StrokeKind::Middle);
+            p.line_segment([pos2(c.x + sz * 0.16, c.y - sz * 0.08), pos2(c.x + sz * 0.38, c.y - sz * 0.20)], s);
+            p.line_segment([pos2(c.x + sz * 0.38, c.y - sz * 0.20), pos2(c.x + sz * 0.38, c.y + sz * 0.20)], s);
+            p.line_segment([pos2(c.x + sz * 0.38, c.y + sz * 0.20), pos2(c.x + sz * 0.16, c.y + sz * 0.08)], s);
+        }
+    }
+}

@@ -1,10 +1,10 @@
 use crate::app::{ConfirmAction, OxideApp};
 use crate::minecraft::runtime::{TEMURIN_CATALOG, ZULU_CATALOG};
 use crate::models::JavaVendor;
-use crate::ui::icons::draw_java_icon;
+use crate::ui::icons::{UiIcon, draw_java_icon};
 use crate::ui::{
-    FG, MUTED_FG, badge, card_frame, destructive_button, outline_button, primary_button,
-    segmented_tabs,
+    FG, MUTED_FG, badge, card_frame, destructive_icon_button, icon_button, outline_button,
+    primary_button, segmented_tabs,
 };
 use egui::{RichText, ScrollArea};
 
@@ -12,7 +12,7 @@ pub fn draw_runtimes(app: &mut OxideApp, ui: &mut egui::Ui) {
     ui.horizontal(|ui| {
         ui.heading(RichText::new("Runtimes").size(20.0).strong().color(FG));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.add(outline_button("Rescan")).clicked() {
+            if icon_button(ui, UiIcon::Refresh, "Rescan Java Runtimes").clicked() {
                 app.refresh_runtimes();
             }
         });
@@ -74,7 +74,7 @@ pub fn draw_runtimes(app: &mut OxideApp, ui: &mut egui::Ui) {
                         });
 
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.add(destructive_button("Delete")).clicked() {
+                            if destructive_icon_button(ui, UiIcon::Trash, "Delete Runtime").clicked() {
                                 delete_target = Some((
                                     format!("{} Java {}", rt.vendor.display_name(), rt.major_version),
                                     rt.dir.clone(),

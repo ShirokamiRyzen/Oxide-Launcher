@@ -1,9 +1,10 @@
 use crate::app::OxideApp;
 use crate::models::{GithubRelease, ReleaseAsset};
+use crate::ui::icons::UiIcon;
 use crate::ui::mods_view::render_clean_markdown;
 use crate::ui::{
-    BORDER_HOVER, DESTRUCTIVE, FG, MUTED_FG, SUCCESS, badge, card_frame, outline_button,
-    primary_button, secondary_button, status_badge,
+    BORDER_HOVER, DESTRUCTIVE, FG, MUTED_FG, SUCCESS, badge, card_frame, icon_button,
+    outline_button, primary_button, status_badge,
 };
 use crate::updater::{RELEASES_WEB_URL, current_version, parse_semver};
 use egui::{RichText, ScrollArea, Stroke};
@@ -18,10 +19,10 @@ pub fn draw_updates(app: &mut OxideApp, ui: &mut egui::Ui) {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if app.updates_loading {
                 ui.spinner();
-            } else if ui.add(secondary_button("Check for Updates")).clicked() {
+            } else if icon_button(ui, UiIcon::Refresh, "Check for Updates").clicked() {
                 app.check_for_updates();
             }
-            if ui.add(outline_button("GitHub Releases")).clicked() {
+            if icon_button(ui, UiIcon::ExternalLink, "GitHub Releases").clicked() {
                 let _ = open::that(RELEASES_WEB_URL);
             }
         });
@@ -99,7 +100,7 @@ pub fn draw_updates(app: &mut OxideApp, ui: &mut egui::Ui) {
                                 download_asset = Some(exe_asset);
                             }
                         }
-                        if ui.add(outline_button("Open Release")).clicked() {
+                        if icon_button(ui, UiIcon::ExternalLink, "Open Release on GitHub").clicked() {
                             let _ = open::that(&avail.html_url);
                         }
                     });
@@ -179,7 +180,7 @@ pub fn draw_updates(app: &mut OxideApp, ui: &mut egui::Ui) {
                         }
 
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.add(outline_button("View on GitHub")).clicked() {
+                            if icon_button(ui, UiIcon::ExternalLink, "View on GitHub").clicked() {
                                 let _ = open::that(&rel.html_url);
                             }
                             if let Some(date) = format_date(&rel.published_at) {

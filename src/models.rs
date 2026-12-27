@@ -310,6 +310,24 @@ pub struct ModrinthLicense {
     pub id: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ModrinthGalleryItem {
+    pub url: String,
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub description: Option<String>,
+}
+
+/// Decoded RGBA frame for mod overview images and animated GIFs.
+#[derive(Debug, Clone)]
+pub struct MediaFrame {
+    pub rgba: Vec<u8>,
+    pub width: u32,
+    pub height: u32,
+    pub delay_ms: u32,
+}
+
 /// Full Modrinth project details for the detail view.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ModrinthProjectDetail {
@@ -335,6 +353,8 @@ pub struct ModrinthProjectDetail {
     pub issues_url: Option<String>,
     #[serde(default)]
     pub license: Option<ModrinthLicense>,
+    #[serde(default)]
+    pub gallery: Vec<ModrinthGalleryItem>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -476,6 +496,10 @@ pub enum AppEvent {
     ModIconLoaded {
         project_id: String,
         png_bytes: Vec<u8>,
+    },
+    ModMediaLoaded {
+        url: String,
+        result: Result<Vec<MediaFrame>, String>,
     },
     ModInstalled {
         instance_id: String,

@@ -1,9 +1,10 @@
 use crate::minecraft::download::download_file;
 use crate::models::{
-    AppEvent, ContentType, LoaderType, ModrinthCategory, ModrinthHit, ModrinthProjectDetail,
-    ModrinthSearchResponse, ModrinthSort, ModrinthVersion, TaskProgress,
+    AppEvent, ContentType, LoaderType, MediaFrame, ModrinthCategory, ModrinthHit,
+    ModrinthProjectDetail, ModrinthSearchResponse, ModrinthSort, ModrinthVersion, TaskProgress,
 };
 use anyhow::{Context, Result, anyhow};
+use image::AnimationDecoder;
 use image::ImageFormat;
 use image::imageops::FilterType;
 use reqwest::Client;
@@ -109,6 +110,93 @@ pub async fn fetch_icon_thumbnail(client: &Client, url: &str) -> Result<Vec<u8>>
     .await??;
 
     Ok(rendered)
+}
+
+/// Downloads an image or animated GIF for mod overview / gallery and decodes it to RGBA frames.
+pub async fn fetch_media_frames(client: &Client, url: &str) -> Result<Vec<MediaFrame>> {
+    let lower_url = url.to_ascii_lowercase();
+    if lower_url.ends_with(".svg") || lower_url.contains(".svg?") {
+        return Err(anyhow!("SVG images are not supported"));
+    }
+
+    let resp = client
+        .get(url)
+        .header("User-Agent", USER_AGENT)
+        .send()
+        .await?
+        .error_for_status()?;
+
+    if let Some(ct) = resp
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+    {
+        let ct_low = ct.to_ascii_lowercase();
+        if ct_low.contains("svg") || ct_low.contains("text/html") || ct_low.starts_with("video/") {
+            return Err(anyhow!("Unsupported media content-type: {}", ct));
+        }
+    }
+
+    if let Some(len) = resp.content_length()
+        && len > 15 * 1024 * 1024
+    {
+        return Err(anyhow!("Media file too large (>15 MB)"));
+    }
+
+    let bytes = resp.bytes().await?;
+    if bytes.len() > 15 * 1024 * 1024 {
+        return Err(anyhow!("Media file too large (>15 MB)"));
+    }
+
+    let frames = tokio::task::spawn_blocking(move || -> Result<Vec<MediaFrame>> {
+        let is_gif = bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a");
+        if is_gif {
+            let decoder = image::codecs::gif::GifDecoder::new(Cursor::new(bytes.as_ref()))?;
+            let mut out = Vec::new();
+            for frame_res in decoder.into_frames().take(48) {
+                let frame = frame_res?;
+                let (num, den) = frame.delay().numer_denom_ms();
+                let raw_ms = if den == 0 { 100 } else { num / den };
+                let delay_ms = if raw_ms == 0 { 100 } else { raw_ms.clamp(30, 2000) };
+
+                let mut rgba_img = frame.into_buffer();
+                if rgba_img.width() > 560 || rgba_img.height() > 380 {
+                    rgba_img = image::DynamicImage::ImageRgba8(rgba_img)
+                        .resize(560, 380, FilterType::Triangle)
+                        .to_rgba8();
+                }
+                let (width, height) = rgba_img.dimensions();
+                out.push(MediaFrame {
+                    rgba: rgba_img.into_raw(),
+                    width,
+                    height,
+                    delay_ms,
+                });
+            }
+            if out.is_empty() {
+                return Err(anyhow!("Empty GIF"));
+            }
+            return Ok(out);
+        }
+
+        let img = image::load_from_memory(&bytes)?;
+        let resized = if img.width() > 720 || img.height() > 440 {
+            img.resize(720, 440, FilterType::Triangle)
+        } else {
+            img
+        };
+        let rgba_img = resized.to_rgba8();
+        let (width, height) = rgba_img.dimensions();
+        Ok(vec![MediaFrame {
+            rgba: rgba_img.into_raw(),
+            width,
+            height,
+            delay_ms: 0,
+        }])
+    })
+    .await??;
+
+    Ok(frames)
 }
 
 pub async fn get_project_versions(

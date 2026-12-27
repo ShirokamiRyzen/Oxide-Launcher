@@ -1,10 +1,11 @@
 use crate::app::{ConfirmAction, InstanceSubTab, OxideApp};
 use crate::models::{ContentType, Instance, LoaderType, McVersionEntry};
-use crate::ui::icons::draw_loader_icon;
+use crate::ui::icons::{UiIcon, draw_loader_icon};
 use crate::ui::mods_view::{draw_browse_tab, draw_content_tab};
 use crate::ui::{
-    BORDER, DESTRUCTIVE, FG, MUTED, MUTED_FG, badge, card_frame, destructive_button,
-    modal_backdrop_and_offset, outline_button, primary_button, secondary_button, segmented_tabs,
+    BORDER, DESTRUCTIVE, FG, MUTED, MUTED_FG, badge, card_frame, destructive_icon_button,
+    icon_button, modal_backdrop_and_offset, outline_button, primary_button, primary_icon_button,
+    segmented_tabs,
 };
 use egui::{RichText, ScrollArea, Stroke};
 
@@ -19,7 +20,7 @@ pub fn draw_instances(app: &mut OxideApp, ui: &mut egui::Ui) {
     ui.horizontal(|ui| {
         ui.heading(RichText::new("Instances").size(20.0).strong().color(FG));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.add(primary_button("+ New Instance")).clicked() {
+            if primary_icon_button(ui, UiIcon::Plus, "New Instance").clicked() {
                 app.open_create_modal();
             }
         });
@@ -65,7 +66,7 @@ pub fn draw_instances(app: &mut OxideApp, ui: &mut egui::Ui) {
                     });
 
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.add(primary_button("Play")).clicked() {
+                        if primary_icon_button(ui, UiIcon::Play, "Play").clicked() {
                             launch_inst = Some(inst.clone());
                         }
                         if ui.add(outline_button("Manage")).clicked() {
@@ -89,11 +90,13 @@ pub fn draw_instances(app: &mut OxideApp, ui: &mut egui::Ui) {
 
 fn draw_instance_detail(app: &mut OxideApp, ui: &mut egui::Ui, inst: &Instance) {
     ui.horizontal(|ui| {
-        if ui.add(outline_button("<- Instances")).clicked() {
+        if icon_button(ui, UiIcon::ArrowLeft, "Back to Instances").clicked() {
             app.selected_instance_id = None;
+            app.selected_mod_detail = None;
+            app.mod_detail_history.clear();
             return;
         }
-        ui.add_space(6.0);
+        ui.add_space(4.0);
         draw_loader_icon(ui, inst.loader, 22.0);
         ui.add(
             egui::Label::new(RichText::new(&inst.name).size(19.0).strong().color(FG)).truncate(),
@@ -102,26 +105,26 @@ fn draw_instance_detail(app: &mut OxideApp, ui: &mut egui::Ui, inst: &Instance) 
         badge(ui, inst.loader.display_name());
 
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.add(destructive_button("Delete")).clicked() {
+            if destructive_icon_button(ui, UiIcon::Trash, "Delete Instance").clicked() {
                 app.confirm_action = Some(ConfirmAction::DeleteInstance {
                     id: inst.id.clone(),
                     name: inst.name.clone(),
                     mc_version: inst.mc_version.clone(),
                 });
             }
-            if ui.add(outline_button("Folder")).clicked() {
+            if icon_button(ui, UiIcon::Folder, "Open Instance Folder").clicked() {
                 let _ = open::that(app.config.instance_mc_dir(&inst.id));
             }
-            if ui.add(secondary_button("Copy & Update")).clicked() {
+            if icon_button(ui, UiIcon::CopyMigrate, "Copy & Update to new MC version").clicked() {
                 app.open_migrate_modal(inst);
             }
 
             let is_running = app.running_game.is_some();
             if is_running {
-                if ui.add(destructive_button("Kill")).clicked() {
+                if destructive_icon_button(ui, UiIcon::Stop, "Kill Minecraft").clicked() {
                     app.kill_running_game();
                 }
-            } else if ui.add(primary_button("Play")).clicked() {
+            } else if primary_icon_button(ui, UiIcon::Play, "Play").clicked() {
                 app.launch_instance(inst);
             }
         });
@@ -166,7 +169,7 @@ fn draw_instance_detail(app: &mut OxideApp, ui: &mut egui::Ui, inst: &Instance) 
 
 fn draw_console_tab(app: &mut OxideApp, ui: &mut egui::Ui) {
     ui.horizontal(|ui| {
-        if ui.add(outline_button("Clear")).clicked() {
+        if icon_button(ui, UiIcon::Trash, "Clear Console").clicked() {
             app.game_logs.clear();
         }
     });

@@ -63,6 +63,7 @@ pub fn apply_theme(ctx: &egui::Context) {
     visuals.selection.bg_fill = Color32::from_rgba_unmultiplied(78, 200, 184, 55);
     visuals.selection.stroke = Stroke::new(1.0_f32, OXIDE_ACCENT);
     visuals.hyperlink_color = OXIDE_ACCENT;
+    visuals.interact_cursor = Some(egui::CursorIcon::PointingHand);
     visuals.window_stroke = Stroke::new(1.0_f32, BORDER);
     visuals.window_corner_radius = CornerRadius::same(8);
     visuals.popup_shadow = egui::epaint::Shadow::NONE;
@@ -184,6 +185,90 @@ pub fn destructive_button(text: &str) -> egui::Button<'_> {
     egui::Button::new(egui::RichText::new(text).color(DESTRUCTIVE).size(13.0))
         .fill(DESTRUCTIVE_BG)
         .stroke(Stroke::new(1.0_f32, DESTRUCTIVE_BORDER))
+}
+
+pub fn icon_button(
+    ui: &mut egui::Ui,
+    icon: crate::ui::icons::UiIcon,
+    tooltip: &str,
+) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(30.0, 30.0), egui::Sense::click());
+    let hovered = resp.hovered();
+    let fill = if hovered { HOVER } else { CARD };
+    let stroke_col = if hovered { BORDER_HOVER } else { BORDER };
+    let p = ui.painter();
+    p.rect_filled(rect, 6.0, fill);
+    p.rect_stroke(
+        rect,
+        6.0,
+        Stroke::new(1.0_f32, stroke_col),
+        egui::StrokeKind::Inside,
+    );
+    let icon_rect = egui::Rect::from_center_size(rect.center(), egui::vec2(14.0, 14.0));
+    crate::ui::icons::paint_ui_icon(p, icon_rect, icon, FG);
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(tooltip)
+}
+
+pub fn destructive_icon_button(
+    ui: &mut egui::Ui,
+    icon: crate::ui::icons::UiIcon,
+    tooltip: &str,
+) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(30.0, 30.0), egui::Sense::click());
+    let hovered = resp.hovered();
+    let fill = if hovered {
+        Color32::from_rgb(72, 34, 40)
+    } else {
+        DESTRUCTIVE_BG
+    };
+    let p = ui.painter();
+    p.rect_filled(rect, 6.0, fill);
+    p.rect_stroke(
+        rect,
+        6.0,
+        Stroke::new(1.0_f32, DESTRUCTIVE_BORDER),
+        egui::StrokeKind::Inside,
+    );
+    let icon_rect = egui::Rect::from_center_size(rect.center(), egui::vec2(14.0, 14.0));
+    crate::ui::icons::paint_ui_icon(p, icon_rect, icon, DESTRUCTIVE);
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(tooltip)
+}
+
+pub fn primary_icon_button(
+    ui: &mut egui::Ui,
+    icon: crate::ui::icons::UiIcon,
+    label: &str,
+) -> egui::Response {
+    let font = egui::FontId::proportional(13.0);
+    let galley = ui.painter().layout_no_wrap(label.to_string(), font, PRIMARY_FG);
+    let w = (galley.size().x + 42.0).max(80.0);
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(w, 30.0), egui::Sense::click());
+    let fill = if resp.hovered() {
+        Color32::from_rgb(224, 132, 82)
+    } else {
+        PRIMARY_BG
+    };
+    let p = ui.painter();
+    p.rect_filled(rect, 6.0, fill);
+    p.rect_stroke(
+        rect,
+        6.0,
+        Stroke::new(1.0_f32, Color32::from_rgb(228, 138, 86)),
+        egui::StrokeKind::Inside,
+    );
+    let icon_rect = egui::Rect::from_center_size(
+        egui::pos2(rect.min.x + 17.0, rect.center().y),
+        egui::vec2(13.0, 13.0),
+    );
+    crate::ui::icons::paint_ui_icon(p, icon_rect, icon, PRIMARY_FG);
+    p.galley(
+        egui::pos2(rect.min.x + 29.0, rect.center().y - galley.size().y * 0.5),
+        galley,
+        PRIMARY_FG,
+    );
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
 pub fn badge(ui: &mut egui::Ui, text: &str) {
@@ -408,7 +493,7 @@ pub fn toggle_switch(ui: &mut egui::Ui, value: &mut bool) -> egui::Response {
     let thumb_x = egui::lerp((rect.min.x + 10.0)..=(rect.max.x - 10.0), t);
     p.circle_filled(egui::pos2(thumb_x, rect.center().y), 6.5, thumb_col);
 
-    resp
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
 fn sleek_slider_raw(
@@ -421,6 +506,7 @@ fn sleek_slider_raw(
         egui::vec2(width, 22.0),
         egui::Sense::click_and_drag(),
     );
+    let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
     let pad = 8.0;
     let track_x0 = rect.min.x + pad;
     let track_x1 = (rect.max.x - pad).max(track_x0 + 1.0);

@@ -18,13 +18,15 @@ use crate::minecraft::runtime::{
 };
 use crate::models::{
     Account, AppEvent, ContentType, GithubRelease, InstalledMod, Instance, JavaInstallation,
-    JavaVendor, LoaderType, ManagedRuntime, McVersionEntry, MigrationReport, ModrinthCategory,
-    ModrinthHit, ModrinthProjectDetail, ModrinthSort, ModrinthVersion, ReleaseAsset, TaskProgress,
+    JavaVendor, LoaderType, ManagedRuntime, McVersionEntry, MediaFrame, MigrationReport,
+    ModrinthCategory, ModrinthHit, ModrinthProjectDetail, ModrinthSort, ModrinthVersion,
+    ReleaseAsset, TaskProgress,
 };
 use crate::mods::migrate::copy_and_update_instance;
 use crate::mods::modrinth::{
-    check_updates, fetch_icon_thumbnail, get_project_detail, get_project_versions,
-    install_fps_pack, install_mod_with_deps, install_specific_version, search_mods,
+    check_updates, fetch_icon_thumbnail, fetch_media_frames, get_project_detail,
+    get_project_versions, install_fps_pack, install_mod_with_deps, install_specific_version,
+    search_mods,
 };
 use crate::mods::{delete_mod, scan_content_dir};
 use crate::ui::accounts::{draw_accounts, draw_add_account_modal};
@@ -293,7 +295,10 @@ pub struct OxideApp {
     pub mod_search_loading: bool,
     pub mod_icons: HashMap<String, Vec<u8>>,
     pub mod_icons_inflight: HashSet<String>,
+    pub mod_media: HashMap<String, Option<Vec<MediaFrame>>>,
+    pub mod_media_inflight: HashSet<String>,
     pub selected_mod_detail: Option<(ModrinthProjectDetail, Vec<ModrinthVersion>)>,
+    pub mod_detail_history: Vec<(ModrinthProjectDetail, Vec<ModrinthVersion>)>,
     pub mod_detail_loading: bool,
     pub mod_detail_tab: ModDetailTab,
     pub account_form: AccountFormState,
@@ -331,7 +336,7 @@ impl OxideApp {
         let rt = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .max_blocking_threads(4)
-            .thread_stack_size(512 * 1024)
+            .thread_stack_size(2 * 1024 * 1024)
             .enable_all()
             .build()
             .expect("Failed to create Tokio runtime");
@@ -403,7 +408,10 @@ impl OxideApp {
             mod_search_loading: false,
             mod_icons: HashMap::new(),
             mod_icons_inflight: HashSet::new(),
+            mod_media: HashMap::new(),
+            mod_media_inflight: HashSet::new(),
             selected_mod_detail: None,
+            mod_detail_history: Vec::new(),
             mod_detail_loading: false,
             mod_detail_tab: ModDetailTab::Overview,
             account_form: AccountFormState::default(),
@@ -927,6 +935,24 @@ impl OxideApp {
                 }
             });
         }
+    }
+
+    pub fn request_mod_media(&mut self, url: String) {
+        if self.mod_media.contains_key(&url) || self.mod_media_inflight.contains(&url) {
+            return;
+        }
+        if self.mod_media.len() >= 40 {
+            self.mod_media.clear();
+        }
+        self.mod_media_inflight.insert(url.clone());
+        let client = self.http_client();
+        let tx = self.tx.clone();
+        self.rt.spawn(async move {
+            let res = fetch_media_frames(&client, &url)
+                .await
+                .map_err(|e| e.to_string());
+            let _ = tx.send(AppEvent::ModMediaLoaded { url, result: res });
+        });
     }
 
     pub fn install_modrinth_mod(&mut self, instance: &Instance, kind: ContentType, project_id: String) {
@@ -1578,6 +1604,23 @@ impl OxideApp {
                     self.mod_detail_loading = false;
                     match res {
                         Ok(pair) => {
+                            if let Some(url) = pair.0.icon_url.as_ref().filter(|u| !u.is_empty()).cloned()
+                                && !self.mod_icons.contains_key(&pair.0.id)
+                                && !self.mod_icons_inflight.contains(&pair.0.id)
+                            {
+                                self.mod_icons_inflight.insert(pair.0.id.clone());
+                                let pid = pair.0.id.clone();
+                                let client = self.http_client();
+                                let tx = self.tx.clone();
+                                self.rt.spawn(async move {
+                                    if let Ok(png_bytes) = fetch_icon_thumbnail(&client, &url).await {
+                                        let _ = tx.send(AppEvent::ModIconLoaded {
+                                            project_id: pid,
+                                            png_bytes,
+                                        });
+                                    }
+                                });
+                            }
                             self.selected_mod_detail = Some(pair);
                         }
                         Err(e) => self.status_error = Some(e),
@@ -1592,6 +1635,10 @@ impl OxideApp {
                         self.mod_icons.clear();
                     }
                     self.mod_icons.insert(project_id, png_bytes);
+                }
+                AppEvent::ModMediaLoaded { url, result } => {
+                    self.mod_media_inflight.remove(&url);
+                    self.mod_media.insert(url, result.ok());
                 }
                 AppEvent::ModInstalled {
                     instance_id,
@@ -1756,6 +1803,7 @@ impl eframe::App for OxideApp {
             || self.migrate_modal.running
             || self.mod_search_loading
             || self.mod_detail_loading
+            || !self.mod_media_inflight.is_empty()
             || self.installing_runtime
             || self.mc_versions_loading
             || self.data_dir_modal.moving

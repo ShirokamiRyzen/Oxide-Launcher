@@ -91,6 +91,7 @@ pub fn draw_sidebar(app: &mut OxideApp, ctx: &egui::Context) {
                 })
                 .response
                 .interact(Sense::click());
+            let card_resp = card_resp.on_hover_cursor(egui::CursorIcon::PointingHand);
             if card_resp.hovered() {
                 ui.painter().rect_stroke(
                     card_resp.rect,
@@ -117,6 +118,7 @@ fn nav_item(
         Vec2::new(ui.available_width(), 34.0),
         Sense::click(),
     );
+    let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
 
     let sel_t = ui
         .ctx()

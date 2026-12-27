@@ -1,12 +1,12 @@
 use crate::app::{AccountFormMode, ConfirmAction, OxideApp};
 use crate::auth::yggdrasil::YggdrasilPreset;
 use crate::models::AccountKind;
-use crate::ui::icons::{draw_account_avatar, draw_preset_icon};
+use crate::ui::icons::{UiIcon, draw_account_avatar, draw_preset_icon};
 use crate::ui::skin_viewer::{SkinViewerAction, draw_skin_viewer};
 use crate::ui::{
     BORDER, BORDER_HOVER, DESTRUCTIVE, FG, MUTED, MUTED_FG, SUCCESS, badge, card_frame,
-    destructive_button, modal_backdrop_and_offset, outline_button, primary_button,
-    secondary_button, segmented_tabs, status_badge,
+    destructive_icon_button, icon_button, modal_backdrop_and_offset, outline_button,
+    primary_button, secondary_button, segmented_tabs, status_badge,
 };
 use egui::{RichText, ScrollArea, Stroke};
 
@@ -143,11 +143,11 @@ pub fn draw_accounts(app: &mut OxideApp, ui: &mut egui::Ui) {
                                 ui.with_layout(
                                     egui::Layout::right_to_left(egui::Align::Center),
                                     |ui| {
-                                        if ui.add(destructive_button("Remove")).clicked() {
+                                        if destructive_icon_button(ui, UiIcon::Trash, "Remove Account").clicked() {
                                             remove_acc = Some((acc.id.clone(), acc.username.clone()));
                                         }
                                         if !matches!(acc.kind, AccountKind::Offline)
-                                            && ui.add(outline_button("Refresh")).clicked()
+                                            && icon_button(ui, UiIcon::Refresh, "Refresh Account").clicked()
                                         {
                                             refresh_acc = Some(acc.clone());
                                         }
