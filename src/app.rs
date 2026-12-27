@@ -17,9 +17,9 @@ use crate::minecraft::runtime::{
     delete_managed_runtime, install_runtime, scan_managed_runtimes,
 };
 use crate::models::{
-    Account, AppEvent, ContentType, InstalledMod, Instance, JavaInstallation, JavaVendor,
-    LoaderType, ManagedRuntime, McVersionEntry, MigrationReport, ModrinthCategory, ModrinthHit,
-    ModrinthProjectDetail, ModrinthSort, ModrinthVersion, TaskProgress,
+    Account, AppEvent, ContentType, GithubRelease, InstalledMod, Instance, JavaInstallation,
+    JavaVendor, LoaderType, ManagedRuntime, McVersionEntry, MigrationReport, ModrinthCategory,
+    ModrinthHit, ModrinthProjectDetail, ModrinthSort, ModrinthVersion, ReleaseAsset, TaskProgress,
 };
 use crate::mods::migrate::copy_and_update_instance;
 use crate::mods::modrinth::{
@@ -33,7 +33,11 @@ use crate::ui::mods_view::draw_migrate_modal;
 use crate::ui::runtimes::draw_runtimes;
 use crate::ui::settings::{draw_data_dir_modal, draw_settings};
 use crate::ui::sidebar::draw_sidebar;
+use crate::ui::updates::draw_updates;
 use crate::ui::{BG, BORDER, CARD, DESTRUCTIVE, MUTED_FG, SUCCESS, apply_theme, win11_progress_bar};
+use crate::updater::{
+    current_version, download_update_installer, fetch_github_releases, is_newer_version,
+};
 use chrono::Utc;
 use reqwest::Client;
 use std::collections::{HashMap, HashSet};
@@ -131,6 +135,7 @@ pub enum NavTab {
     Runtimes,
     Accounts,
     Settings,
+    Updates,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -303,6 +308,12 @@ pub struct OxideApp {
     pub migrate_modal: MigrateModal,
     pub data_dir_modal: DataDirModal,
     pub confirm_action: Option<ConfirmAction>,
+    pub releases: Vec<GithubRelease>,
+    pub updates_loading: bool,
+    pub updates_checked: bool,
+    pub updates_error: Option<String>,
+    pub update_available: Option<GithubRelease>,
+    pub downloading_update: bool,
     pub progress: Option<TaskProgress>,
     pub status_error: Option<String>,
     pub running_game: Option<Child>,
@@ -358,7 +369,7 @@ impl OxideApp {
             }
         }
 
-        Self {
+        let mut app = Self {
             rt,
             egui_ctx: cc.egui_ctx.clone(),
             client: OnceLock::new(),
@@ -407,6 +418,12 @@ impl OxideApp {
             migrate_modal: MigrateModal::default(),
             data_dir_modal: DataDirModal::default(),
             confirm_action: None,
+            releases: Vec::new(),
+            updates_loading: false,
+            updates_checked: false,
+            updates_error: None,
+            update_available: None,
+            downloading_update: false,
             progress: None,
             status_error: None,
             running_game: None,
@@ -415,7 +432,45 @@ impl OxideApp {
             last_tab: NavTab::Instances,
             last_selected_instance: None,
             page_anim_start: None,
+        };
+        app.check_for_updates();
+        app
+    }
+
+    pub fn check_for_updates(&mut self) {
+        if self.updates_loading {
+            return;
         }
+        self.updates_loading = true;
+        self.updates_error = None;
+        let client = self.http_client();
+        let tx = self.tx.clone();
+        self.rt.spawn(async move {
+            let res = fetch_github_releases(&client)
+                .await
+                .map_err(|e| e.to_string());
+            let _ = tx.send(AppEvent::ReleasesLoaded(res));
+        });
+    }
+
+    pub fn download_and_launch_update(&mut self, asset: ReleaseAsset) {
+        if self.downloading_update {
+            return;
+        }
+        self.downloading_update = true;
+        let client = self.http_client();
+        let tx = self.tx.clone();
+        self.rt.spawn(async move {
+            let res = download_update_installer(
+                &client,
+                &asset.browser_download_url,
+                &asset.name,
+                Some(&tx),
+            )
+            .await
+            .map_err(|e| e.to_string());
+            let _ = tx.send(AppEvent::UpdateInstallerReady(res));
+        });
     }
 
     pub fn http_client(&self) -> Client {
@@ -1635,6 +1690,43 @@ impl OxideApp {
                         }
                     }
                 }
+                AppEvent::ReleasesLoaded(res) => {
+                    self.updates_loading = false;
+                    self.updates_checked = true;
+                    match res {
+                        Ok(list) => {
+                            self.updates_error = None;
+                            let cur = current_version();
+                            self.update_available = list
+                                .iter()
+                                .find(|r| !r.prerelease && is_newer_version(&r.tag_name, cur))
+                                .cloned();
+                            self.releases = list;
+                        }
+                        Err(e) => {
+                            self.updates_error = Some(e);
+                        }
+                    }
+                }
+                AppEvent::UpdateInstallerReady(res) => {
+                    self.downloading_update = false;
+                    self.progress = None;
+                    match res {
+                        Ok(path) => {
+                            let _ = std::process::Command::new(&path)
+                                .spawn()
+                                .or_else(|_| open::that(&path).map(|_| unreachable!()));
+                            let now = self.egui_ctx.input(|i| i.time);
+                            self.status_toast = Some((
+                                format!("Launched {}", path.file_name().and_then(|n| n.to_str()).unwrap_or("installer")),
+                                now + 5.0,
+                            ));
+                        }
+                        Err(e) => {
+                            self.status_error = Some(e);
+                        }
+                    }
+                }
                 AppEvent::StatusError(e) => {
                     self.status_error = Some(e);
                 }
@@ -1657,6 +1749,8 @@ impl eframe::App for OxideApp {
 
         if self.progress.is_some()
             || self.account_form.busy
+            || self.updates_loading
+            || self.downloading_update
             || self.create_modal.loading_versions
             || self.migrate_modal.loading_versions
             || self.migrate_modal.running
@@ -1759,6 +1853,7 @@ impl eframe::App for OxideApp {
                     NavTab::Runtimes => draw_runtimes(self, ui),
                     NavTab::Accounts => draw_accounts(self, ui),
                     NavTab::Settings => draw_settings(self, ui),
+                    NavTab::Updates => draw_updates(self, ui),
                 }
             });
 

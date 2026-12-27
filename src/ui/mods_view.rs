@@ -539,7 +539,7 @@ fn draw_mod_detail_view(
     }
 }
 
-fn render_clean_markdown(ui: &mut egui::Ui, body: &str) {
+pub fn render_clean_markdown(ui: &mut egui::Ui, body: &str) {
     let normalized = normalize_html_to_markdown(body);
     let mut in_code_block = false;
 

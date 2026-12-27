@@ -20,6 +20,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Resolve version
         id: ver
@@ -35,7 +37,11 @@ jobs:
               $v = "0.1.0"
             }
           }
+          $tag = "v$v"
+          $pre = if ($v -match "-") { "true" } else { "false" }
           echo "version=$v" >> $env:GITHUB_OUTPUT
+          echo "tag=$tag" >> $env:GITHUB_OUTPUT
+          echo "prerelease=$pre" >> $env:GITHUB_OUTPUT
 
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -102,6 +108,33 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Compress-Archive -Path "target\release\oxide-launcher.exe", "LICENSE" -DestinationPath "dist\Oxide-Launcher-${{ steps.ver.outputs.version }}-windows-x64-portable.zip" -Force
 
+      - name: Generate commit changelog
+        shell: pwsh
+        run: |
+          $currentTag = "${{ steps.ver.outputs.tag }}"
+          $tags = git tag --sort=-creatordate | Where-Object { $_ -and $_ -ne $currentTag }
+          $prevTag = $tags | Select-Object -First 1
+
+          if ($prevTag) {
+            $commits = git log "$prevTag..HEAD" --no-merges --pretty=format:"- %s (%h)"
+          } else {
+            $commits = git log -n 20 --no-merges --pretty=format:"- %s (%h)"
+          }
+
+          $lines = @(
+            "## Oxide Launcher $currentTag",
+            "",
+            "### Changes"
+          ) + $commits + @(
+            "",
+            "### Downloads",
+            "- **Oxide-Installer-x64.exe** — Windows x64 Installer (GPL-3.0, custom install & data path)",
+            "- **Oxide-Launcher-${{ steps.ver.outputs.version }}-windows-x64-portable.zip** — Portable Windows x64 binary"
+          )
+
+          $lines | Set-Content -Path release-notes.md -Encoding UTF8
+          Get-Content release-notes.md
+
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -111,8 +144,11 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ steps.ver.outputs.version }}
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: Oxide Launcher ${{ steps.ver.outputs.tag }}
+          body_path: release-notes.md
+          generate_release_notes: false
+          prerelease: ${{ steps.ver.outputs.prerelease }}
           files: |
             dist/Oxide-Installer-x64.exe
             dist/Oxide-Launcher-*-windows-x64-portable.zip
-          generate_release_notes: true

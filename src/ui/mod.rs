@@ -6,6 +6,7 @@ pub mod runtimes;
 pub mod settings;
 pub mod sidebar;
 pub mod skin_viewer;
+pub mod updates;
 
 use egui::{Color32, CornerRadius, FontData, FontDefinitions, FontFamily, Margin, Stroke, Visuals};
 use std::sync::Arc;

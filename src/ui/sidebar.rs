@@ -1,7 +1,7 @@
 use crate::app::{NavTab, OxideApp};
 use crate::models::AccountKind;
 use crate::ui::icons::{draw_account_avatar, draw_oxide_logo, paint_nav_icon};
-use crate::ui::{BG, BORDER, FG, HOVER, MUTED, MUTED_FG, badge, lerp_color};
+use crate::ui::{BG, BORDER, FG, HOVER, MUTED, MUTED_FG, SUCCESS, badge, lerp_color};
 use egui::{Color32, Margin, RichText, Sense, Stroke, Vec2};
 
 pub fn draw_sidebar(app: &mut OxideApp, ctx: &egui::Context) {
@@ -25,10 +25,17 @@ pub fn draw_sidebar(app: &mut OxideApp, ctx: &egui::Context) {
             ui.add_space(16.0);
 
             ui.spacing_mut().item_spacing.y = 6.0;
-            nav_item(ui, &mut app.active_tab, NavTab::Instances, "Instances");
-            nav_item(ui, &mut app.active_tab, NavTab::Runtimes, "Runtimes");
-            nav_item(ui, &mut app.active_tab, NavTab::Accounts, "Accounts");
-            nav_item(ui, &mut app.active_tab, NavTab::Settings, "Settings");
+            nav_item(ui, &mut app.active_tab, NavTab::Instances, "Instances", false);
+            nav_item(ui, &mut app.active_tab, NavTab::Runtimes, "Runtimes", false);
+            nav_item(ui, &mut app.active_tab, NavTab::Accounts, "Accounts", false);
+            nav_item(ui, &mut app.active_tab, NavTab::Settings, "Settings", false);
+            nav_item(
+                ui,
+                &mut app.active_tab,
+                NavTab::Updates,
+                "Updates",
+                app.update_available.is_some(),
+            );
 
             // Push bottom account card down cleanly without bottom_up layout stretching
             let card_height = 54.0;
@@ -79,7 +86,13 @@ pub fn draw_sidebar(app: &mut OxideApp, ctx: &egui::Context) {
         });
 }
 
-fn nav_item(ui: &mut egui::Ui, current: &mut NavTab, target: NavTab, label: &str) {
+fn nav_item(
+    ui: &mut egui::Ui,
+    current: &mut NavTab,
+    target: NavTab,
+    label: &str,
+    has_badge_dot: bool,
+) {
     let selected = *current == target;
     let (rect, resp) = ui.allocate_exact_size(
         Vec2::new(ui.available_width(), 34.0),
@@ -137,6 +150,14 @@ fn nav_item(ui: &mut egui::Ui, current: &mut NavTab, target: NavTab, label: &str
         galley,
         text_color,
     );
+
+    if has_badge_dot {
+        p.circle_filled(
+            egui::pos2(rect.max.x - 14.0, rect.center().y),
+            3.5,
+            SUCCESS,
+        );
+    }
 
     if resp.clicked() {
         *current = target;

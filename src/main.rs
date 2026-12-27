@@ -7,6 +7,7 @@ mod minecraft;
 mod models;
 mod mods;
 mod ui;
+mod updater;
 
 use app::OxideApp;
 use eframe::egui;

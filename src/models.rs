@@ -495,5 +495,33 @@ pub enum AppEvent {
     RuntimeInstalled(Result<ManagedRuntime, String>),
     RuntimeDeleted(Result<String, String>),
     DataDirChanged(Result<PathBuf, String>),
+    ReleasesLoaded(Result<Vec<GithubRelease>, String>),
+    UpdateInstallerReady(Result<PathBuf, String>),
     StatusError(String),
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ReleaseAsset {
+    pub name: String,
+    pub browser_download_url: String,
+    #[serde(default)]
+    pub size: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GithubRelease {
+    pub tag_name: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub body: String,
+    pub html_url: String,
+    #[serde(default)]
+    pub published_at: String,
+    #[serde(default)]
+    pub prerelease: bool,
+    #[serde(default)]
+    pub draft: bool,
+    #[serde(default)]
+    pub assets: Vec<ReleaseAsset>,
 }

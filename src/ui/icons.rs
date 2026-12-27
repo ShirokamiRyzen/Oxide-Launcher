@@ -337,5 +337,50 @@ pub fn paint_nav_icon(p: &egui::Painter, rect: Rect, tab: NavTab, color: Color32
             p.circle_filled(pos2(c.x - size * 0.12, y1), size * 0.11, color);
             p.circle_filled(pos2(c.x + size * 0.14, y2), size * 0.11, color);
         }
+        NavTab::Updates => {
+            // Download arrow into tray
+            p.line_segment(
+                [
+                    pos2(c.x, c.y - size * 0.34),
+                    pos2(c.x, c.y + size * 0.12),
+                ],
+                s,
+            );
+            p.line_segment(
+                [
+                    pos2(c.x - size * 0.18, c.y - size * 0.04),
+                    pos2(c.x, c.y + size * 0.14),
+                ],
+                s,
+            );
+            p.line_segment(
+                [
+                    pos2(c.x + size * 0.18, c.y - size * 0.04),
+                    pos2(c.x, c.y + size * 0.14),
+                ],
+                s,
+            );
+            p.line_segment(
+                [
+                    pos2(c.x - size * 0.32, c.y + size * 0.18),
+                    pos2(c.x - size * 0.32, c.y + size * 0.34),
+                ],
+                s,
+            );
+            p.line_segment(
+                [
+                    pos2(c.x - size * 0.32, c.y + size * 0.34),
+                    pos2(c.x + size * 0.32, c.y + size * 0.34),
+                ],
+                s,
+            );
+            p.line_segment(
+                [
+                    pos2(c.x + size * 0.32, c.y + size * 0.34),
+                    pos2(c.x + size * 0.32, c.y + size * 0.18),
+                ],
+                s,
+            );
+        }
     }
 }
