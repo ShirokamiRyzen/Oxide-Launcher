@@ -17,7 +17,11 @@ use std::pin::Pin;
 use tokio::sync::mpsc;
 
 const MODRINTH_API: &str = "https://api.modrinth.com/v2";
-const USER_AGENT: &str = "Oxide-Launcher/0.1.0 (https://github.com/oxide-launcher)";
+const USER_AGENT: &str = concat!(
+    "Oxide-Launcher/",
+    env!("CARGO_PKG_VERSION"),
+    " (https://github.com/oxide-launcher)"
+);
 
 #[derive(Serialize)]
 struct UpdateFilesRequest<'a> {
