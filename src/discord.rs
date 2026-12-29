@@ -9,7 +9,7 @@ use std::time::Duration;
 use uuid::Uuid;
 
 /// Default Discord Application ID (fallback when the user hasn't configured a custom one in Settings).
-pub const DEFAULT_DISCORD_CLIENT_ID: &str = "";
+pub const DEFAULT_DISCORD_CLIENT_ID: &str = "1587425285844770959";
 
 const ICON_BASE_URL: &str =
     "https://raw.githubusercontent.com/ShirokamiRyzen/Oxide-Launcher/main/assets/icons";
