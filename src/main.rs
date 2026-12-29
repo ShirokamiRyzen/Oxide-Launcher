@@ -3,6 +3,7 @@
 mod app;
 mod auth;
 mod config;
+mod discord;
 mod minecraft;
 mod models;
 mod mods;

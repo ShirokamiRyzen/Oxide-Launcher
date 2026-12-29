@@ -8,6 +8,7 @@ use crate::auth::skins::{
 };
 use crate::auth::yggdrasil::{YggdrasilPreset, authenticate_yggdrasil, refresh_yggdrasil};
 use crate::config::{LauncherConfig, move_data_directory, unique_instance_id};
+use crate::discord::{DiscordRpcManager, PlayingInfo};
 use crate::minecraft::download::download_file;
 use crate::minecraft::java::detect_java_installations;
 use crate::minecraft::launcher::prepare_and_launch;
@@ -333,6 +334,7 @@ pub struct OxideApp {
     pub status_error: Option<String>,
     pub running_game: Option<Child>,
     pub game_logs: Vec<String>,
+    pub discord_rpc: DiscordRpcManager,
     frame_count: u64,
     last_tab: NavTab,
     last_selected_instance: Option<String>,
@@ -354,6 +356,10 @@ impl OxideApp {
         let config = LauncherConfig::load();
         let _ = config.ensure_dirs();
         let instances = config.load_instances();
+        let discord_rpc = DiscordRpcManager::new(
+            config.discord_rpc,
+            config.discord_client_id.clone(),
+        );
         let (tx, rx) = mpsc::unbounded_channel();
 
         let skins_dir = config.skins_dir();
@@ -446,6 +452,7 @@ impl OxideApp {
             status_error: None,
             running_game: None,
             game_logs: Vec::new(),
+            discord_rpc,
             frame_count: 0,
             last_tab: NavTab::Instances,
             last_selected_instance: None,
@@ -1461,16 +1468,25 @@ impl OxideApp {
         let tx = self.tx.clone();
         let egui_ctx = self.egui_ctx.clone();
         let hide_on_launch = self.config.hide_on_launch;
+        let rpc = self.discord_rpc.handle();
 
         self.rt.spawn(async move {
             match prepare_and_launch(&client, &config, &inst, &account, tx.clone()).await {
                 Ok(mut child) => {
+                    rpc.set_playing(PlayingInfo {
+                        instance_name: inst.name.clone(),
+                        mc_version: inst.mc_version.clone(),
+                        loader: inst.loader,
+                        loader_version: inst.loader_version.clone(),
+                        started_at: Utc::now().timestamp(),
+                    });
                     let _ = tx.send(AppEvent::LaunchStarted(inst.name));
                     if hide_on_launch {
                         minimize_launcher_window(&egui_ctx);
                     }
                     let status = tokio::task::spawn_blocking(move || child.wait()).await;
                     let code = status.ok().and_then(|r| r.ok()).and_then(|s| s.code());
+                    rpc.set_idle();
                     let _ = tx.send(AppEvent::GameExited(code));
                     if hide_on_launch {
                         restore_launcher_window(&egui_ctx);
@@ -1958,6 +1974,10 @@ impl OxideApp {
 }
 
 impl eframe::App for OxideApp {
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        self.discord_rpc.shutdown();
+    }
+
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.drain_events();
         self.frame_count = self.frame_count.saturating_add(1);

@@ -39,6 +39,10 @@ pub struct LauncherConfig {
     pub hide_on_launch: bool,
     #[serde(default)]
     pub custom_jvm_args: String,
+    #[serde(default = "default_high_priority")]
+    pub discord_rpc: bool,
+    #[serde(default)]
+    pub discord_client_id: String,
     pub accounts: Vec<Account>,
     pub active_account_id: Option<String>,
 }
@@ -62,6 +66,8 @@ impl Default for LauncherConfig {
             prefer_dgpu: true,
             hide_on_launch: true,
             custom_jvm_args: String::new(),
+            discord_rpc: true,
+            discord_client_id: String::new(),
             accounts: Vec::new(),
             active_account_id: None,
         }
@@ -500,6 +506,8 @@ mod tests {
         assert_eq!(cfg.window_width, 1280);
         assert_eq!(cfg.window_height, 720);
         assert!(!cfg.fullscreen);
+        assert!(cfg.discord_rpc);
+        assert!(cfg.discord_client_id.is_empty());
     }
 
     #[test]

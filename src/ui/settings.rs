@@ -260,6 +260,72 @@ pub fn draw_settings(app: &mut OxideApp, ui: &mut egui::Ui) {
                             let _ = app.config.save();
                         }
                     });
+
+                    ui.add_space(10.0);
+
+                    card_frame().show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        ui.horizontal(|ui| {
+                            ui.label(
+                                RichText::new("Discord Rich Presence")
+                                    .strong()
+                                    .size(14.0)
+                                    .color(FG),
+                            );
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    badge(ui, app.discord_rpc.status().label());
+                                },
+                            );
+                        });
+                        ui.add_space(8.0);
+
+                        if setting_switch_row(
+                            ui,
+                            "Enable Rich Presence",
+                            "Show Oxide Launcher, MC version, mod loader & playtime on Discord",
+                            &mut app.config.discord_rpc,
+                        ) {
+                            let _ = app.config.save();
+                            app.discord_rpc.set_enabled(app.config.discord_rpc);
+                        }
+
+                        ui.add_space(10.0);
+                        ui.label(
+                            RichText::new("Discord Application ID")
+                                .size(12.0)
+                                .color(MUTED_FG),
+                        );
+                        let hint = if crate::discord::DEFAULT_DISCORD_CLIENT_ID.is_empty() {
+                            "Paste your Discord Application ID"
+                        } else {
+                            "Using built-in Oxide Launcher ID (optional override)"
+                        };
+                        if ui
+                            .add(
+                                egui::TextEdit::singleline(&mut app.config.discord_client_id)
+                                    .desired_width(f32::INFINITY)
+                                    .hint_text(hint),
+                            )
+                            .changed()
+                        {
+                            let _ = app.config.save();
+                            app.discord_rpc
+                                .set_client_id(app.config.discord_client_id.clone());
+                        }
+                        ui.add_space(4.0);
+                        ui.horizontal(|ui| {
+                            ui.label(
+                                RichText::new("Create an app named \"Oxide Launcher\" in Discord:")
+                                    .size(11.0)
+                                    .color(MUTED_FG),
+                            );
+                            if ui.add(outline_button("Developer Portal")).clicked() {
+                                let _ = open::that("https://discord.com/developers/applications");
+                            }
+                        });
+                    });
                 });
 
                 // Right column: Minecraft Display + Performance & JVM
