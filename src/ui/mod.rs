@@ -13,6 +13,7 @@ use std::sync::Arc;
 
 // Eye-friendly Oxide Slate Dark palette with Oxidized Copper + Patina accents
 pub const BG: Color32 = Color32::from_rgb(22, 25, 29); // #16191D
+#[allow(dead_code)]
 pub const SIDEBAR_BG: Color32 = Color32::from_rgb(18, 21, 25); // #121519
 pub const CARD: Color32 = Color32::from_rgb(29, 33, 39); // #1D2127
 pub const MUTED: Color32 = Color32::from_rgb(37, 42, 50); // #252A32
@@ -158,7 +159,7 @@ fn load_native_fonts(ctx: &egui::Context) {
 
 pub fn card_frame() -> egui::Frame {
     egui::Frame::new()
-        .fill(CARD)
+        .fill(Color32::from_rgba_unmultiplied(24, 28, 34, 215))
         .corner_radius(8)
         .stroke(Stroke::new(1.0_f32, BORDER))
         .inner_margin(Margin::same(14))

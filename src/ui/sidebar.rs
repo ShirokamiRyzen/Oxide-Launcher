@@ -2,8 +2,7 @@ use crate::app::{NavTab, OxideApp};
 use crate::models::AccountKind;
 use crate::ui::icons::{draw_account_avatar, draw_oxide_logo, paint_nav_icon};
 use crate::ui::{
-    BORDER, BORDER_HOVER, FG, HOVER, MUTED, MUTED_FG, PRIMARY_BG, SIDEBAR_BG, SUCCESS, badge,
-    lerp_color,
+    BORDER, BORDER_HOVER, FG, HOVER, MUTED, MUTED_FG, PRIMARY_BG, SUCCESS, badge, lerp_color,
 };
 use egui::{Color32, Margin, RichText, Sense, Stroke, Vec2};
 
@@ -13,7 +12,7 @@ pub fn draw_sidebar(app: &mut OxideApp, ctx: &egui::Context) {
         .resizable(false)
         .frame(
             egui::Frame::new()
-                .fill(SIDEBAR_BG)
+                .fill(Color32::from_rgba_unmultiplied(16, 19, 24, 215))
                 .inner_margin(Margin::same(14))
                 .stroke(Stroke::new(1.0_f32, BORDER)),
         )

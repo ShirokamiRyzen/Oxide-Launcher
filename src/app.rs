@@ -37,7 +37,7 @@ use crate::ui::runtimes::draw_runtimes;
 use crate::ui::settings::{draw_data_dir_modal, draw_settings};
 use crate::ui::sidebar::draw_sidebar;
 use crate::ui::updates::draw_updates;
-use crate::ui::{BG, BORDER, CARD, DESTRUCTIVE, MUTED_FG, SUCCESS, apply_theme, win11_progress_bar};
+use crate::ui::{BORDER, CARD, DESTRUCTIVE, MUTED_FG, SUCCESS, apply_theme, win11_progress_bar};
 use crate::updater::{
     current_version, download_update_installer, fetch_github_releases, is_newer_version,
 };
@@ -2006,6 +2006,7 @@ impl eframe::App for OxideApp {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
         }
 
+        crate::ui::icons::paint_app_background(ctx, ctx.screen_rect());
         draw_sidebar(self, ctx);
 
         if let Some((_, exp)) = self.status_toast
@@ -2086,7 +2087,7 @@ impl eframe::App for OxideApp {
         egui::CentralPanel::default()
             .frame(
                 egui::Frame::new()
-                    .fill(BG)
+                    .fill(egui::Color32::TRANSPARENT)
                     .inner_margin(egui::Margin::same(20)),
             )
             .show(ctx, |ui| {

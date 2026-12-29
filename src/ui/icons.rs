@@ -80,6 +80,45 @@ pub fn draw_icon_asset(ui: &mut egui::Ui, key: IconKey, size: f32) {
     );
 }
 
+/// Paints the embedded minimalist wallpaper across the launcher background with aspect-fill.
+pub fn paint_app_background(ctx: &egui::Context, rect: Rect) {
+    let id = egui::Id::new("oxide_bg_wallpaper");
+    let tex = if let Some(handle) = ctx.data(|d| d.get_temp::<TextureHandle>(id)) {
+        handle
+    } else {
+        let img = image::load_from_memory(include_bytes!("../../assets/bg.jpg"))
+            .expect("Embedded background wallpaper must be valid")
+            .to_rgba8();
+        let size = [img.width() as usize, img.height() as usize];
+        let color_img = ColorImage::from_rgba_unmultiplied(size, img.as_raw());
+        let handle = ctx.load_texture("oxide_bg_wallpaper", color_img, TextureOptions::LINEAR);
+        ctx.data_mut(|d| d.insert_temp(id, handle.clone()));
+        handle
+    };
+
+    let tex_size = tex.size_vec2();
+    let rect_size = rect.size();
+    let uv = if tex_size.x > 0.0 && tex_size.y > 0.0 && rect_size.x > 0.0 && rect_size.y > 0.0 {
+        let tex_aspect = tex_size.x / tex_size.y;
+        let rect_aspect = rect_size.x / rect_size.y;
+        if rect_aspect > tex_aspect {
+            let v_scale = tex_aspect / rect_aspect;
+            let v_pad = (1.0 - v_scale) * 0.5;
+            Rect::from_min_max(pos2(0.0, v_pad), pos2(1.0, 1.0 - v_pad))
+        } else {
+            let u_scale = rect_aspect / tex_aspect;
+            let u_pad = (1.0 - u_scale) * 0.5;
+            Rect::from_min_max(pos2(u_pad, 0.0), pos2(1.0 - u_pad, 1.0))
+        }
+    } else {
+        Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0))
+    };
+
+    let painter = ctx.layer_painter(egui::LayerId::background());
+    painter.image(tex.id(), rect, uv, Color32::WHITE);
+    painter.rect_filled(rect, 0.0, Color32::from_rgba_unmultiplied(12, 15, 19, 65));
+}
+
 /// Decodes the embedded Oxide Launcher icon for the native OS window/taskbar.
 pub fn build_window_icon() -> egui::IconData {
     let img = image::load_from_memory(IconKey::Oxide.bytes())
