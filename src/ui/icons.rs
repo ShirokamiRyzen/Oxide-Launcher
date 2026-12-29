@@ -15,6 +15,7 @@ pub enum IconKey {
     LittleSkin,
     Temurin,
     Zulu,
+    GraalVM,
     Java,
     Steve,
 }
@@ -32,6 +33,7 @@ impl IconKey {
             Self::LittleSkin => include_bytes!("../../assets/icons/littleskin.png"),
             Self::Temurin => include_bytes!("../../assets/icons/temurin.png"),
             Self::Zulu => include_bytes!("../../assets/icons/zulu.png"),
+            Self::GraalVM => include_bytes!("../../assets/icons/graalvm.png"),
             Self::Java => include_bytes!("../../assets/icons/java.png"),
             Self::Steve => include_bytes!("../../assets/icons/steve.png"),
         }
@@ -49,6 +51,7 @@ impl IconKey {
             Self::LittleSkin => "icon_littleskin",
             Self::Temurin => "icon_temurin",
             Self::Zulu => "icon_zulu",
+            Self::GraalVM => "icon_graalvm",
             Self::Java => "icon_java",
             Self::Steve => "icon_steve",
         }
@@ -258,6 +261,7 @@ pub fn draw_java_icon(ui: &mut egui::Ui, vendor: Option<JavaVendor>, size: f32) 
     let key = match vendor {
         Some(JavaVendor::Temurin) => IconKey::Temurin,
         Some(JavaVendor::Zulu) => IconKey::Zulu,
+        Some(JavaVendor::GraalVM) => IconKey::GraalVM,
         None => IconKey::Java,
     };
     draw_icon_asset(ui, key, size);

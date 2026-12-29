@@ -415,6 +415,7 @@ pub struct TaskProgress {
 pub enum JavaVendor {
     Temurin,
     Zulu,
+    GraalVM,
 }
 
 impl JavaVendor {
@@ -422,6 +423,7 @@ impl JavaVendor {
         match self {
             Self::Temurin => "Eclipse Temurin",
             Self::Zulu => "Azul Zulu",
+            Self::GraalVM => "GraalVM",
         }
     }
 
@@ -429,6 +431,7 @@ impl JavaVendor {
         match self {
             Self::Temurin => "temurin",
             Self::Zulu => "zulu",
+            Self::GraalVM => "graalvm",
         }
     }
 }

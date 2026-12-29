@@ -48,6 +48,21 @@ pub const ZULU_CATALOG: [RuntimeCatalogEntry; 3] = [
     },
 ];
 
+pub const GRAALVM_CATALOG: [RuntimeCatalogEntry; 3] = [
+    RuntimeCatalogEntry {
+        major: 25,
+        mc_hint: "Latest LTS",
+    },
+    RuntimeCatalogEntry {
+        major: 21,
+        mc_hint: "MC 1.20.5+",
+    },
+    RuntimeCatalogEntry {
+        major: 17,
+        mc_hint: "MC 1.17 – 1.20.4",
+    },
+];
+
 #[derive(Deserialize)]
 struct AdoptiumAsset {
     binary: AdoptiumBinary,
@@ -147,6 +162,37 @@ pub async fn fetch_zulu_download_url(client: &Client, major: u32) -> Result<Stri
         .ok_or_else(|| anyhow!("No Azul Zulu JRE {} release found", major))
 }
 
+pub fn graalvm_download_url(major: u32) -> String {
+    let os = if cfg!(target_os = "windows") {
+        "windows"
+    } else if cfg!(target_os = "macos") {
+        "macos"
+    } else {
+        "linux"
+    };
+    let arch = if cfg!(target_arch = "aarch64") {
+        "aarch64"
+    } else {
+        "x64"
+    };
+    let ext = if cfg!(target_os = "windows") {
+        "zip"
+    } else {
+        "tar.gz"
+    };
+    if major == 17 {
+        format!(
+            "https://download.oracle.com/graalvm/17/archive/graalvm-jdk-17.0.12_{}-{}_bin.{}",
+            os, arch, ext
+        )
+    } else {
+        format!(
+            "https://download.oracle.com/graalvm/{}/latest/graalvm-jdk-{}_{}-{}_bin.{}",
+            major, major, os, arch, ext
+        )
+    }
+}
+
 pub async fn install_runtime(
     client: &Client,
     runtimes_dir: &Path,
@@ -169,6 +215,7 @@ pub async fn install_runtime(
     let download_url = match vendor {
         JavaVendor::Temurin => fetch_temurin_download_url(client, major).await?,
         JavaVendor::Zulu => fetch_zulu_download_url(client, major).await?,
+        JavaVendor::GraalVM => graalvm_download_url(major),
     };
 
     let archive_path = runtimes_dir.join(format!("{}.zip", id));
@@ -325,6 +372,8 @@ pub fn scan_managed_runtimes(runtimes_dir: &Path) -> Vec<ManagedRuntime> {
         };
         let vendor = if id.starts_with("zulu-") {
             JavaVendor::Zulu
+        } else if id.starts_with("graalvm-") {
+            JavaVendor::GraalVM
         } else {
             JavaVendor::Temurin
         };
@@ -372,5 +421,12 @@ mod tests {
         let z = zulu_api_url(17);
         assert!(z.contains("api.azul.com/metadata/v1/zulu/packages/"));
         assert!(z.contains("java_version=17"));
+
+        let g25 = graalvm_download_url(25);
+        assert!(g25.contains("download.oracle.com/graalvm/25/latest/graalvm-jdk-25_"));
+        let g21 = graalvm_download_url(21);
+        assert!(g21.contains("download.oracle.com/graalvm/21/latest/graalvm-jdk-21_"));
+        let g17 = graalvm_download_url(17);
+        assert!(g17.contains("download.oracle.com/graalvm/17/archive/graalvm-jdk-17.0.12_"));
     }
 }

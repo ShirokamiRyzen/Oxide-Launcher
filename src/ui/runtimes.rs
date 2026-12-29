@@ -1,5 +1,5 @@
 use crate::app::{ConfirmAction, OxideApp};
-use crate::minecraft::runtime::{TEMURIN_CATALOG, ZULU_CATALOG};
+use crate::minecraft::runtime::{GRAALVM_CATALOG, TEMURIN_CATALOG, ZULU_CATALOG};
 use crate::models::JavaVendor;
 use crate::ui::icons::{UiIcon, draw_java_icon};
 use crate::ui::{
@@ -155,6 +155,7 @@ pub fn draw_runtimes(app: &mut OxideApp, ui: &mut egui::Ui) {
                     &[
                         (JavaVendor::Temurin, "Eclipse Temurin"),
                         (JavaVendor::Zulu, "Azul Zulu"),
+                        (JavaVendor::GraalVM, "GraalVM"),
                     ],
                 );
             });
@@ -164,6 +165,7 @@ pub fn draw_runtimes(app: &mut OxideApp, ui: &mut egui::Ui) {
         let catalog = match app.runtime_vendor_tab {
             JavaVendor::Temurin => &TEMURIN_CATALOG[..],
             JavaVendor::Zulu => &ZULU_CATALOG[..],
+            JavaVendor::GraalVM => &GRAALVM_CATALOG[..],
         };
 
         let mut install_req: Option<(JavaVendor, u32)> = None;

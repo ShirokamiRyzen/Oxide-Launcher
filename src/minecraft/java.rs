@@ -32,6 +32,7 @@ pub fn detect_java_installations() -> Vec<JavaInstallation> {
             r"C:\Program Files\Zulu",
             r"C:\Program Files\BellSoft",
             r"C:\Program Files\Amazon Corretto",
+            r"C:\Program Files\GraalVM",
         ];
         for root in roots {
             if let Ok(entries) = std::fs::read_dir(root) {
