@@ -273,6 +273,66 @@ pub fn primary_icon_button(
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
+pub fn destructive_label_icon_button(
+    ui: &mut egui::Ui,
+    icon: crate::ui::icons::UiIcon,
+    label: &str,
+) -> egui::Response {
+    let font = egui::FontId::proportional(13.0);
+    let galley = ui.painter().layout_no_wrap(label.to_string(), font, DESTRUCTIVE);
+    let w = (galley.size().x + 42.0).max(80.0);
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(w, 30.0), egui::Sense::click());
+    let fill = if resp.hovered() {
+        Color32::from_rgb(78, 41, 47)
+    } else {
+        DESTRUCTIVE_BG
+    };
+    let p = ui.painter();
+    p.rect_filled(rect, 6.0, fill);
+    let icon_rect = egui::Rect::from_center_size(
+        egui::pos2(rect.min.x + 17.0, rect.center().y),
+        egui::vec2(14.0, 14.0),
+    );
+    crate::ui::icons::paint_ui_icon(p, icon_rect, icon, DESTRUCTIVE);
+    p.galley(
+        egui::pos2(rect.min.x + 29.0, rect.center().y - galley.size().y * 0.5),
+        galley,
+        DESTRUCTIVE,
+    );
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+pub fn loading_primary_button(ui: &mut egui::Ui, label: &str) -> egui::Response {
+    let font = egui::FontId::proportional(13.0);
+    let galley = ui.painter().layout_no_wrap(label.to_string(), font, PRIMARY_FG);
+    let w = (galley.size().x + 42.0).max(96.0);
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(w, 30.0), egui::Sense::hover());
+    let p = ui.painter();
+    p.rect_filled(rect, 6.0, Color32::from_rgb(176, 102, 62));
+
+    let time = ui.input(|i| i.time) as f32;
+    let center = egui::pos2(rect.min.x + 17.0, rect.center().y);
+    let radius = 5.5_f32;
+    let start_angle = time * 5.0;
+    let sweep = std::f32::consts::TAU * 0.7;
+    let segments = 16usize;
+    let pts: Vec<egui::Pos2> = (0..=segments)
+        .map(|s| {
+            let a = start_angle + sweep * (s as f32 / segments as f32);
+            egui::pos2(center.x + radius * a.cos(), center.y + radius * a.sin())
+        })
+        .collect();
+    p.add(egui::Shape::line(pts, Stroke::new(1.8_f32, PRIMARY_FG)));
+    ui.ctx().request_repaint();
+
+    p.galley(
+        egui::pos2(rect.min.x + 29.0, rect.center().y - galley.size().y * 0.5),
+        galley,
+        PRIMARY_FG,
+    );
+    resp
+}
+
 pub fn update_icon_button(ui: &mut egui::Ui, tooltip: &str) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(30.0, 30.0), egui::Sense::click());
     let fill = if resp.hovered() {

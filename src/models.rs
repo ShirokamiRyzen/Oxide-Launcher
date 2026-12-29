@@ -519,7 +519,11 @@ pub enum AppEvent {
         result: Result<Vec<String>, String>,
     },
     MigrationCompleted(Result<(Instance, MigrationReport), String>),
-    LaunchStarted(String),
+    LaunchStarted {
+        instance_id: String,
+        name: String,
+        pid: u32,
+    },
     LaunchFailed(String),
     GameLog(String),
     GameExited(Option<i32>),

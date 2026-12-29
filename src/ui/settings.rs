@@ -30,11 +30,15 @@ fn setting_switch_row(
     value: &mut bool,
 ) -> bool {
     let mut changed = false;
+    let text_max_w = (ui.available_width() - 56.0).max(120.0);
     ui.horizontal(|ui| {
         ui.vertical(|ui| {
+            ui.set_max_width(text_max_w);
             ui.spacing_mut().item_spacing.y = 1.0;
             ui.label(RichText::new(title).size(13.0).color(FG));
-            ui.label(RichText::new(subtitle).size(11.5).color(MUTED_FG));
+            ui.add(
+                egui::Label::new(RichText::new(subtitle).size(11.5).color(MUTED_FG)).wrap(),
+            );
         });
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if toggle_switch(ui, value).changed() {
@@ -284,7 +288,7 @@ pub fn draw_settings(app: &mut OxideApp, ui: &mut egui::Ui) {
                         if setting_switch_row(
                             ui,
                             "Enable Rich Presence",
-                            "Show Oxide Launcher, MC version, mod loader & playtime on Discord",
+                            "Show MC version, mod loader & playtime on Discord",
                             &mut app.config.discord_rpc,
                         ) {
                             let _ = app.config.save();
@@ -315,7 +319,7 @@ pub fn draw_settings(app: &mut OxideApp, ui: &mut egui::Ui) {
                                 .set_client_id(app.config.discord_client_id.clone());
                         }
                         ui.add_space(4.0);
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
                             ui.label(
                                 RichText::new("Create an app named \"Oxide Launcher\" in Discord:")
                                     .size(11.0)

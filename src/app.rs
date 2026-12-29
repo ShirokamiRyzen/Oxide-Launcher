@@ -45,7 +45,6 @@ use chrono::Utc;
 use reqwest::Client;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
-use std::process::Child;
 use std::sync::OnceLock;
 use tokio::runtime::Runtime;
 use tokio::sync::mpsc;
@@ -154,6 +153,13 @@ pub enum InstanceSubTab {
 pub enum ModDetailTab {
     Overview,
     Versions,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GameState {
+    Idle,
+    Launching { instance_id: String },
+    Running { instance_id: String, pid: u32 },
 }
 
 #[derive(Debug, Clone)]
@@ -332,7 +338,7 @@ pub struct OxideApp {
     pub downloading_update: bool,
     pub progress: Option<TaskProgress>,
     pub status_error: Option<String>,
-    pub running_game: Option<Child>,
+    pub game_state: GameState,
     pub game_logs: Vec<String>,
     pub discord_rpc: DiscordRpcManager,
     frame_count: u64,
@@ -450,7 +456,7 @@ impl OxideApp {
             downloading_update: false,
             progress: None,
             status_error: None,
-            running_game: None,
+            game_state: GameState::Idle,
             game_logs: Vec::new(),
             discord_rpc,
             frame_count: 0,
@@ -1452,6 +1458,9 @@ impl OxideApp {
     }
 
     pub fn launch_instance(&mut self, instance: &Instance) {
+        if !matches!(self.game_state, GameState::Idle) {
+            return;
+        }
         let Some(account) = self.config.active_account().cloned() else {
             self.status_error = Some("Add or select an account first in Accounts.".into());
             self.active_tab = NavTab::Accounts;
@@ -1460,6 +1469,9 @@ impl OxideApp {
 
         self.status_error = None;
         self.game_logs.clear();
+        self.game_state = GameState::Launching {
+            instance_id: instance.id.clone(),
+        };
         self.instance_sub_tab = InstanceSubTab::Console;
 
         let client = self.http_client();
@@ -1473,6 +1485,7 @@ impl OxideApp {
         self.rt.spawn(async move {
             match prepare_and_launch(&client, &config, &inst, &account, tx.clone()).await {
                 Ok(mut child) => {
+                    let pid = child.id();
                     rpc.set_playing(PlayingInfo {
                         instance_name: inst.name.clone(),
                         mc_version: inst.mc_version.clone(),
@@ -1480,7 +1493,12 @@ impl OxideApp {
                         loader_version: inst.loader_version.clone(),
                         started_at: Utc::now().timestamp(),
                     });
-                    let _ = tx.send(AppEvent::LaunchStarted(inst.name));
+                    let _ = tx.send(AppEvent::LaunchStarted {
+                        instance_id: inst.id.clone(),
+                        name: inst.name.clone(),
+                        pid,
+                    });
+                    egui_ctx.request_repaint();
                     if hide_on_launch {
                         minimize_launcher_window(&egui_ctx);
                     }
@@ -1488,12 +1506,14 @@ impl OxideApp {
                     let code = status.ok().and_then(|r| r.ok()).and_then(|s| s.code());
                     rpc.set_idle();
                     let _ = tx.send(AppEvent::GameExited(code));
+                    egui_ctx.request_repaint();
                     if hide_on_launch {
                         restore_launcher_window(&egui_ctx);
                     }
                 }
                 Err(e) => {
                     let _ = tx.send(AppEvent::LaunchFailed(e.to_string()));
+                    egui_ctx.request_repaint();
                     if hide_on_launch {
                         restore_launcher_window(&egui_ctx);
                     }
@@ -1503,8 +1523,25 @@ impl OxideApp {
     }
 
     pub fn kill_running_game(&mut self) {
-        if let Some(mut child) = self.running_game.take() {
-            let _ = child.kill();
+        if let GameState::Running { pid, .. } = self.game_state {
+            self.game_logs
+                .push(format!("[Oxide] Killing Minecraft (PID {})...", pid));
+            self.rt.spawn_blocking(move || {
+                #[cfg(target_os = "windows")]
+                {
+                    use std::os::windows::process::CommandExt;
+                    let _ = std::process::Command::new("taskkill")
+                        .args(["/PID", &pid.to_string(), "/T", "/F"])
+                        .creation_flags(0x08000000)
+                        .status();
+                }
+                #[cfg(not(target_os = "windows"))]
+                {
+                    let _ = std::process::Command::new("kill")
+                        .args(["-9", &pid.to_string()])
+                        .status();
+                }
+            });
         }
     }
 
@@ -1876,11 +1913,19 @@ impl OxideApp {
                     }
                     trim_working_set();
                 }
-                AppEvent::LaunchStarted(name) => {
-                    self.game_logs.push(format!("[Oxide] Launched {}", name));
+                AppEvent::LaunchStarted {
+                    instance_id,
+                    name,
+                    pid,
+                } => {
+                    self.game_state = GameState::Running { instance_id, pid };
+                    self.progress = None;
+                    self.game_logs
+                        .push(format!("[Oxide] Launched {} (PID {})", name, pid));
                     trim_working_set();
                 }
                 AppEvent::LaunchFailed(e) => {
+                    self.game_state = GameState::Idle;
                     self.progress = None;
                     self.status_error = Some(e.clone());
                     self.game_logs.push(format!("[ERR] {}", e));
@@ -1892,7 +1937,7 @@ impl OxideApp {
                     }
                 }
                 AppEvent::GameExited(code) => {
-                    self.running_game = None;
+                    self.game_state = GameState::Idle;
                     self.game_logs
                         .push(format!("[Oxide] Game exited (code: {:?})", code));
                 }
@@ -2002,6 +2047,7 @@ impl eframe::App for OxideApp {
             || self.installing_runtime
             || self.mc_versions_loading
             || self.data_dir_modal.moving
+            || matches!(self.game_state, GameState::Launching { .. })
         {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
         }

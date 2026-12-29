@@ -1,11 +1,11 @@
-use crate::app::{ConfirmAction, InstanceSubTab, OxideApp};
+use crate::app::{ConfirmAction, GameState, InstanceSubTab, OxideApp};
 use crate::models::{ContentType, Instance, LoaderType, McVersionEntry};
 use crate::ui::icons::{UiIcon, draw_loader_icon};
 use crate::ui::mods_view::{draw_browse_tab, draw_content_tab};
 use crate::ui::{
     BORDER, DESTRUCTIVE, FG, MUTED, MUTED_FG, badge, card_frame, destructive_icon_button,
-    icon_button, modal_backdrop_and_offset, outline_button, primary_button, primary_icon_button,
-    segmented_tabs,
+    destructive_label_icon_button, icon_button, loading_primary_button, modal_backdrop_and_offset,
+    outline_button, primary_button, primary_icon_button, segmented_tabs,
 };
 use egui::{RichText, ScrollArea, Stroke};
 
@@ -41,6 +41,7 @@ pub fn draw_instances(app: &mut OxideApp, ui: &mut egui::Ui) {
 
     let mut open_id = None;
     let mut launch_inst = None;
+    let mut do_kill = false;
 
     ScrollArea::vertical().show(ui, |ui| {
         for inst in &app.instances {
@@ -66,8 +67,26 @@ pub fn draw_instances(app: &mut OxideApp, ui: &mut egui::Ui) {
                     });
 
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if primary_icon_button(ui, UiIcon::Play, "Play").clicked() {
-                            launch_inst = Some(inst.clone());
+                        let is_launching = matches!(
+                            &app.game_state,
+                            GameState::Launching { instance_id } if instance_id == &inst.id
+                        );
+                        let is_running = matches!(
+                            &app.game_state,
+                            GameState::Running { instance_id, .. } if instance_id == &inst.id
+                        );
+                        if is_launching {
+                            loading_primary_button(ui, "Loading...");
+                        } else if is_running {
+                            if destructive_label_icon_button(ui, UiIcon::Stop, "Kill").clicked() {
+                                do_kill = true;
+                            }
+                        } else {
+                            ui.add_enabled_ui(matches!(app.game_state, GameState::Idle), |ui| {
+                                if primary_icon_button(ui, UiIcon::Play, "Play").clicked() {
+                                    launch_inst = Some(inst.clone());
+                                }
+                            });
                         }
                         if ui.add(outline_button("Manage")).clicked() {
                             open_id = Some(inst.id.clone());
@@ -79,6 +98,9 @@ pub fn draw_instances(app: &mut OxideApp, ui: &mut egui::Ui) {
         }
     });
 
+    if do_kill {
+        app.kill_running_game();
+    }
     if let Some(id) = open_id {
         app.select_instance(&id);
     }
@@ -119,13 +141,26 @@ fn draw_instance_detail(app: &mut OxideApp, ui: &mut egui::Ui, inst: &Instance) 
                 app.open_migrate_modal(inst);
             }
 
-            let is_running = app.running_game.is_some();
-            if is_running {
-                if destructive_icon_button(ui, UiIcon::Stop, "Kill Minecraft").clicked() {
+            let is_launching = matches!(
+                &app.game_state,
+                GameState::Launching { instance_id } if instance_id == &inst.id
+            );
+            let is_running = matches!(
+                &app.game_state,
+                GameState::Running { instance_id, .. } if instance_id == &inst.id
+            );
+            if is_launching {
+                loading_primary_button(ui, "Loading...");
+            } else if is_running {
+                if destructive_label_icon_button(ui, UiIcon::Stop, "Kill").clicked() {
                     app.kill_running_game();
                 }
-            } else if primary_icon_button(ui, UiIcon::Play, "Play").clicked() {
-                app.launch_instance(inst);
+            } else {
+                ui.add_enabled_ui(matches!(app.game_state, GameState::Idle), |ui| {
+                    if primary_icon_button(ui, UiIcon::Play, "Play").clicked() {
+                        app.launch_instance(inst);
+                    }
+                });
             }
         });
     });
