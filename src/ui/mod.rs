@@ -394,6 +394,11 @@ pub fn segmented_tabs<T: PartialEq + Copy>(
     items: &[(T, &str)],
 ) -> bool {
     let mut changed = false;
+    let first_label = items.first().map(|(_, l)| *l).unwrap_or("");
+    let last_label = items.last().map(|(_, l)| *l).unwrap_or("");
+    let tab_group_id = ui
+        .id()
+        .with(("seg_tab_group", items.len(), first_label, last_label));
     egui::Frame::new()
         .fill(MUTED)
         .corner_radius(6)
@@ -404,9 +409,11 @@ pub fn segmented_tabs<T: PartialEq + Copy>(
                 ui.spacing_mut().item_spacing.x = 2.0;
                 for (idx, (val, label)) in items.iter().enumerate() {
                     let active = *current == *val;
-                    let t = ui
-                        .ctx()
-                        .animate_bool_with_time(ui.id().with(("seg_tab", idx)), active, 0.14);
+                    let t = ui.ctx().animate_bool_with_time(
+                        tab_group_id.with((idx, *label)),
+                        active,
+                        0.14,
+                    );
                     let fill = lerp_color(Color32::TRANSPARENT, CARD, t);
                     let color = lerp_color(MUTED_FG, FG, t);
                     let btn = egui::Button::new(egui::RichText::new(*label).color(color).size(12.5))
