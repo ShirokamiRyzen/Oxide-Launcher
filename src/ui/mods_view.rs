@@ -212,20 +212,41 @@ pub fn draw_browse_tab(app: &mut OxideApp, ui: &mut egui::Ui, instance: &Instanc
 
     // Toolbar: Search + Sort + Category (mods only)
     ui.horizontal(|ui| {
+        let spacing = ui.spacing().item_spacing.x;
+        let search_btn_w = 80.0;
+        let sort_w = 150.0;
+        let cat_w = if kind == ContentType::Mod { 140.0 } else { 0.0 };
+        let spinner_w = if app.mod_search_loading { 26.0 } else { 0.0 };
+        let gaps = if kind == ContentType::Mod {
+            spacing * 3.0
+        } else {
+            spacing * 2.0
+        } + if app.mod_search_loading { spacing } else { 0.0 };
+        let search_w =
+            (ui.available_width() - search_btn_w - sort_w - cat_w - spinner_w - gaps - 8.0)
+                .max(180.0);
+
         let resp = ui.add(
             egui::TextEdit::singleline(&mut app.mod_search_query)
-                .desired_width(220.0)
+                .desired_width(search_w)
+                .min_size(egui::vec2(search_w, 30.0))
+                .margin(egui::Margin::symmetric(10, 6))
+                .vertical_align(egui::Align::Center)
                 .hint_text(format!("Search {} on Modrinth...", kind.label())),
         );
         let enter_pressed = resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-        if ui.add(primary_button("Search")).clicked() || enter_pressed {
+        if ui
+            .add(primary_button("Search").min_size(egui::vec2(search_btn_w, 30.0)))
+            .clicked()
+            || enter_pressed
+        {
             app.mod_search_page = 0;
             trigger_search = true;
         }
 
         egui::ComboBox::from_id_salt("mod_sort_combo")
             .selected_text(app.mod_search_sort.label())
-            .width(140.0)
+            .width(sort_w)
             .show_ui(ui, |ui| {
                 for sort in ModrinthSort::ALL {
                     if ui
@@ -241,7 +262,7 @@ pub fn draw_browse_tab(app: &mut OxideApp, ui: &mut egui::Ui, instance: &Instanc
         if kind == ContentType::Mod {
             egui::ComboBox::from_id_salt("mod_cat_combo")
                 .selected_text(app.mod_search_category.label())
-                .width(130.0)
+                .width(cat_w)
                 .show_ui(ui, |ui| {
                     for cat in ModrinthCategory::ALL {
                         if ui

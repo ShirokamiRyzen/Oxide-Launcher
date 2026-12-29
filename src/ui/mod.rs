@@ -146,6 +146,23 @@ fn load_native_fonts(ctx: &egui::Context) {
                     .push("segoe_ui".into());
             }
 
+            if let Ok(sym_bytes) = std::fs::read(r"C:\Windows\Fonts\seguisym.ttf") {
+                fonts.font_data.insert(
+                    "segoe_ui_symbol".into(),
+                    Arc::new(FontData::from_owned(sym_bytes)),
+                );
+                fonts
+                    .families
+                    .entry(FontFamily::Proportional)
+                    .or_default()
+                    .push("segoe_ui_symbol".into());
+                fonts
+                    .families
+                    .entry(FontFamily::Monospace)
+                    .or_default()
+                    .push("segoe_ui_symbol".into());
+            }
+
             egui_phosphor::add_to_fonts(&mut fonts, egui_phosphor::Variant::Regular);
             ctx.set_fonts(fonts);
             return;

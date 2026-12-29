@@ -2041,9 +2041,13 @@ impl eframe::App for OxideApp {
                         }
                         if let Some((toast, _)) = &self.status_toast {
                             ui.label(
-                                egui::RichText::new(format!("✓ {}", toast))
-                                    .size(12.0)
-                                    .color(SUCCESS),
+                                egui::RichText::new(format!(
+                                    "{} {}",
+                                    egui_phosphor::regular::CHECK_CIRCLE,
+                                    toast
+                                ))
+                                .size(12.0)
+                                .color(SUCCESS),
                             );
                         }
                         if let Some(err) = self.status_error.clone() {
