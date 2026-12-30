@@ -469,10 +469,12 @@ class GameActivity : SDLActivity() {
             isFocusableInTouchMode = false
         }
         topBar.addView(makeKeyTapButton("ESC", KeyEvent.KEYCODE_ESCAPE, 46))
-        topBar.addView(spaceView(6))
-        topBar.addView(makeKeyTapButton("F3", KeyEvent.KEYCODE_F3, 40))
-        topBar.addView(spaceView(6))
-        topBar.addView(makeTopPill("Chat", widthDp = 50) {
+        topBar.addView(spaceView(5))
+        topBar.addView(makeKeyTapButton("F3", KeyEvent.KEYCODE_F3, 38))
+        topBar.addView(spaceView(5))
+        topBar.addView(makeKeyTapButton("F5", KeyEvent.KEYCODE_F5, 38))
+        topBar.addView(spaceView(5))
+        topBar.addView(makeTopPill("Chat", widthDp = 46) {
             if (inGameMode) {
                 tapSdlKey(KeyEvent.KEYCODE_T)
                 uiHandler.postDelayed({ showSoftKeyboard() }, 80)
@@ -480,8 +482,10 @@ class GameActivity : SDLActivity() {
                 toggleSoftKeyboard()
             }
         })
-        topBar.addView(spaceView(6))
-        val menuBtn = makeTopPill("Menu", widthDp = 54) {}
+        topBar.addView(spaceView(5))
+        topBar.addView(makeTopPill("KB", widthDp = 38) { toggleSoftKeyboard() })
+        topBar.addView(spaceView(5))
+        val menuBtn = makeTopPill("Menu", widthDp = 50) {}
         menuBtn.setOnClickListener { anchor ->
             showGameMenu(anchor)
             mSurface?.requestFocus()
