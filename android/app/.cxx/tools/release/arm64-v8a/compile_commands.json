@@ -1,0 +1,14 @@
+[
+{
+  "directory": "E:/Codes/Github/RUST/Oxide-Launcher/android/app/.cxx/RelWithDebInfo/5p6d2h25/arm64-v8a",
+  "command": "E:\\Android\\SDK\\ndk\\28.2.13676358\\toolchains\\llvm\\prebuilt\\windows-x86_64\\bin\\clang.exe --target=aarch64-none-linux-android26 --sysroot=E:/Android/SDK/ndk/28.2.13676358/toolchains/llvm/prebuilt/windows-x86_64/sysroot -Doxide_runtime_EXPORTS -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -Wformat -Werror=format-security  -O2 -g -DNDEBUG -fPIC -o CMakeFiles\\oxide_runtime.dir\\oxide_runtime.c.o -c E:\\Codes\\Github\\RUST\\Oxide-Launcher\\android\\app\\src\\main\\cpp\\oxide_runtime.c",
+  "file": "E:\\Codes\\Github\\RUST\\Oxide-Launcher\\android\\app\\src\\main\\cpp\\oxide_runtime.c",
+  "output": "CMakeFiles\\oxide_runtime.dir\\oxide_runtime.c.o"
+},
+{
+  "directory": "E:/Codes/Github/RUST/Oxide-Launcher/android/app/.cxx/RelWithDebInfo/5p6d2h25/arm64-v8a",
+  "command": "E:\\Android\\SDK\\ndk\\28.2.13676358\\toolchains\\llvm\\prebuilt\\windows-x86_64\\bin\\clang.exe --target=aarch64-none-linux-android26 --sysroot=E:/Android/SDK/ndk/28.2.13676358/toolchains/llvm/prebuilt/windows-x86_64/sysroot -Dglfw_EXPORTS -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -Wformat -Werror=format-security  -O2 -g -DNDEBUG -fPIC -o CMakeFiles\\glfw.dir\\glfw_sdl3_shim.c.o -c E:\\Codes\\Github\\RUST\\Oxide-Launcher\\android\\app\\src\\main\\cpp\\glfw_sdl3_shim.c",
+  "file": "E:\\Codes\\Github\\RUST\\Oxide-Launcher\\android\\app\\src\\main\\cpp\\glfw_sdl3_shim.c",
+  "output": "CMakeFiles\\glfw.dir\\glfw_sdl3_shim.c.o"
+}
+]

@@ -1,0 +1,4 @@
+E:/Codes/Github/RUST/Oxide-Launcher/android/app/.cxx/RelWithDebInfo/5p6d2h25/arm64-v8a/CMakeFiles/oxide_runtime.dir
+E:/Codes/Github/RUST/Oxide-Launcher/android/app/.cxx/RelWithDebInfo/5p6d2h25/arm64-v8a/CMakeFiles/glfw.dir
+E:/Codes/Github/RUST/Oxide-Launcher/android/app/.cxx/RelWithDebInfo/5p6d2h25/arm64-v8a/CMakeFiles/edit_cache.dir
+E:/Codes/Github/RUST/Oxide-Launcher/android/app/.cxx/RelWithDebInfo/5p6d2h25/arm64-v8a/CMakeFiles/rebuild_cache.dir

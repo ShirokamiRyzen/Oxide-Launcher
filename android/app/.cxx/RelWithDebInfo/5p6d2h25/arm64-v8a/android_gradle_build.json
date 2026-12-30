@@ -1,0 +1,45 @@
+{
+  "buildFiles": [
+    "E:\\Codes\\Github\\RUST\\Oxide-Launcher\\android\\app\\src\\main\\cpp\\CMakeLists.txt"
+  ],
+  "cleanCommandsComponents": [
+    [
+      "E:\\Android\\SDK\\cmake\\3.31.6\\bin\\ninja.exe",
+      "-C",
+      "E:\\Codes\\Github\\RUST\\Oxide-Launcher\\android\\app\\.cxx\\RelWithDebInfo\\5p6d2h25\\arm64-v8a",
+      "clean"
+    ]
+  ],
+  "buildTargetsCommandComponents": [
+    "E:\\Android\\SDK\\cmake\\3.31.6\\bin\\ninja.exe",
+    "-C",
+    "E:\\Codes\\Github\\RUST\\Oxide-Launcher\\android\\app\\.cxx\\RelWithDebInfo\\5p6d2h25\\arm64-v8a",
+    "{LIST_OF_TARGETS_TO_BUILD}"
+  ],
+  "libraries": {
+    "glfw::@6890427a1f51a3e7e1df": {
+      "toolchain": "toolchain",
+      "abi": "arm64-v8a",
+      "artifactName": "glfw",
+      "output": "E:\\Codes\\Github\\RUST\\Oxide-Launcher\\android\\app\\build\\intermediates\\cxx\\RelWithDebInfo\\5p6d2h25\\obj\\arm64-v8a\\libglfw.so",
+      "runtimeFiles": []
+    },
+    "oxide_runtime::@6890427a1f51a3e7e1df": {
+      "toolchain": "toolchain",
+      "abi": "arm64-v8a",
+      "artifactName": "oxide_runtime",
+      "output": "E:\\Codes\\Github\\RUST\\Oxide-Launcher\\android\\app\\build\\intermediates\\cxx\\RelWithDebInfo\\5p6d2h25\\obj\\arm64-v8a\\liboxide_runtime.so",
+      "runtimeFiles": []
+    }
+  },
+  "toolchains": {
+    "toolchain": {
+      "cCompilerExecutable": "E:\\Android\\SDK\\ndk\\28.2.13676358\\toolchains\\llvm\\prebuilt\\windows-x86_64\\bin\\clang.exe",
+      "cppCompilerExecutable": "E:\\Android\\SDK\\ndk\\28.2.13676358\\toolchains\\llvm\\prebuilt\\windows-x86_64\\bin\\clang++.exe"
+    }
+  },
+  "cFileExtensions": [
+    "c"
+  ],
+  "cppFileExtensions": []
+}

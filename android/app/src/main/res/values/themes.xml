@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.OxideLauncher" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#16191D</item>
+        <item name="android:statusBarColor">#121519</item>
+        <item name="android:navigationBarColor">#121519</item>
+    </style>
+</resources>

@@ -1,0 +1,22 @@
+[package]
+name = "oxide-android-jni"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+name = "oxide_android"
+crate-type = ["cdylib"]
+
+[dependencies]
+oxide-core = { path = "../oxide-core" }
+jni = "0.21"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "stream"] }
+chrono = "0.4"
+anyhow = "1"
+tar = "0.4"
+lzma-rs = "0.3"
+flate2 = "1"
+zip = { version = "2", default-features = false, features = ["deflate"] }

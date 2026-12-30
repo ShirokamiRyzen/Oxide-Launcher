@@ -1,0 +1,9 @@
+# ninja log v6
+13	160	8203208945455767	CMakeFiles/oxide_runtime.dir/oxide_runtime.c.o	16554f6bbc75169b
+161	276	8203208946933157	E:/Codes/Github/RUST/Oxide-Launcher/android/app/build/intermediates/cxx/Debug/2elb1e2o/obj/arm64-v8a/liboxide_runtime.so	72c5efad9ce39384
+18	194	8203225531965349	CMakeFiles/glfw.dir/glfw_sdl3_shim.c.o	62ce870df83aa00f
+12	198	8203225531915355	CMakeFiles/oxide_runtime.dir/oxide_runtime.c.o	16554f6bbc75169b
+195	315	8203225533736175	E:/Codes/Github/RUST/Oxide-Launcher/android/app/build/intermediates/cxx/Debug/2elb1e2o/obj/arm64-v8a/libglfw.so	289b01ddb172088a
+198	320	8203225533776143	E:/Codes/Github/RUST/Oxide-Launcher/android/app/build/intermediates/cxx/Debug/2elb1e2o/obj/arm64-v8a/liboxide_runtime.so	72c5efad9ce39384
+6	126	8203228470384862	CMakeFiles/oxide_runtime.dir/oxide_runtime.c.o	16554f6bbc75169b
+127	229	8203228471583640	E:/Codes/Github/RUST/Oxide-Launcher/android/app/build/intermediates/cxx/Debug/2elb1e2o/obj/arm64-v8a/liboxide_runtime.so	72c5efad9ce39384

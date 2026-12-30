@@ -1,36 +1,15 @@
-[package]
-name = "oxide-launcher"
+[workspace]
+members = [
+    "crates/oxide-core",
+    "crates/oxide-desktop",
+    "crates/oxide-android-jni",
+]
+default-members = ["crates/oxide-desktop"]
+resolver = "2"
+
+[workspace.package]
 version = "0.3.0"
 edition = "2024"
-
-[dependencies]
-eframe = { version = "0.31", default-features = false, features = ["glow"] }
-egui = "0.31"
-egui-phosphor = "0.9"
-tokio = { version = "1", features = ["rt-multi-thread", "fs", "io-util", "sync", "time", "net"] }
-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "stream"] }
-futures-util = "0.3"
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-uuid = { version = "1", features = ["v4", "serde"] }
-sha1 = "0.10"
-md-5 = "0.10"
-hex = "0.4"
-zip = { version = "2", default-features = false, features = ["deflate"] }
-directories = "6"
-anyhow = "1"
-chrono = { version = "0.4", features = ["serde"] }
-open = "5"
-rfd = "0.15"
-quick-xml = "0.37"
-image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
-base64 = "0.22"
-
-[target.'cfg(not(target_os = "windows"))'.dependencies]
-eframe = { version = "0.31", default-features = false, features = ["default_fonts", "glow"] }
-
-[target.'cfg(windows)'.build-dependencies]
-winresource = "0.1"
 
 [profile.release]
 opt-level = "z"
