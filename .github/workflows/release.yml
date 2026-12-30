@@ -149,7 +149,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Install cargo-ndk
-        uses: taiki-e/install-action@cargo-ndk
+        run: cargo install cargo-ndk --locked
 
       - name: Install Android NDK 28 & CMake 3.31
         run: |
