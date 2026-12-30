@@ -190,11 +190,14 @@ jobs:
           rm -f /tmp/oxide-lwjgl-arm64.zip /tmp/oxide-mobileglues.apk /tmp/zalith-2.9.3-arm64.apk
 
       - name: Decode Android Release Keystore
-        if: ${{ secrets.OXIDE_KEYSTORE_BASE64 != '' }}
+        env:
+          OXIDE_KEYSTORE_BASE64: ${{ secrets.OXIDE_KEYSTORE_BASE64 }}
         shell: bash
         run: |
-          echo "${{ secrets.OXIDE_KEYSTORE_BASE64 }}" | base64 --decode > /tmp/oxide-release.keystore
-          echo "OXIDE_KEYSTORE_PATH=/tmp/oxide-release.keystore" >> "$GITHUB_ENV"
+          if [ -n "$OXIDE_KEYSTORE_BASE64" ]; then
+            echo "$OXIDE_KEYSTORE_BASE64" | base64 --decode > /tmp/oxide-release.keystore
+            echo "OXIDE_KEYSTORE_PATH=/tmp/oxide-release.keystore" >> "$GITHUB_ENV"
+          fi
 
       - name: Build Android APK (arm64-v8a)
         env:
